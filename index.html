@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Làng Giáng Sinh — TanPPhat's Discord World</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #080d1e;
+      font-family: "JetBrains Mono", "Fira Code", Consolas, "Segoe UI", monospace;
+      color: #f8fafc;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+    canvas:active { cursor: grabbing; }
+
+    /* Stardew-inspired cozy wooden HUD */
+    .hud-top-left {
+      position: fixed; top: 14px; left: 14px; z-index: 20;
+      background: rgba(38, 20, 12, 0.9);
+      border: 3px solid #d97706;
+      box-shadow: 0 0 0 2px #5c2808, 0 10px 28px rgba(0,0,0,0.5);
+      border-radius: 12px;
+      padding: 10px 14px;
+      min-width: 265px;
+      backdrop-filter: blur(6px);
+    }
+    .hud-title {
+      display: flex; align-items: center; gap: 8px;
+      font-weight: 800; font-size: 13.5px; color: #fef3c7; letter-spacing: 0.4px;
+    }
+    .live-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: #22c55e;
+      box-shadow: 0 0 8px #22c55e; animation: pulse 1.8s infinite;
+    }
+    .hud-sub { font-size: 11px; color: #fcd34d; margin-top: 4px; opacity: 0.92; }
+
+    .hud-top-right {
+      position: fixed; top: 14px; right: 14px; z-index: 20;
+      background: rgba(254, 243, 199, 0.95);
+      color: #451a03;
+      border: 3px solid #b45309;
+      box-shadow: 0 0 0 2px #5c2808, 0 10px 28px rgba(0,0,0,0.45);
+      border-radius: 12px;
+      padding: 9px 13px;
+      min-width: 215px;
+    }
+    .clock-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-weight: 800; font-size: 13px; padding: 3px 0;
+    }
+    .clock-div { height: 2px; background: #d97706; margin: 4px 0; opacity: 0.55; }
+    .controls-row {
+      display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap;
+    }
+    .pill-btn {
+      border: 1.5px solid #92400e; background: #fde68a; color: #451a03;
+      border-radius: 6px; padding: 3px 7px; font-size: 10.5px; font-weight: 700;
+      cursor: pointer; transition: 0.15s; font-family: inherit;
+    }
+    .pill-btn:hover { background: #f59e0b; color: #fff; }
+    .pill-btn.active { background: #92400e; color: #fef3c7; }
+
+    /* Bottom Zone Quick-Teleport Bar */
+    .zone-bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 20; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+      background: rgba(20, 14, 18, 0.88);
+      border: 2px solid rgba(251, 191, 36, 0.55);
+      border-radius: 14px; padding: 7px 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+      backdrop-filter: blur(8px);
+      max-width: 96vw;
+    }
+    .zone-btn {
+      background: rgba(51, 65, 85, 0.65); color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px; padding: 6px 10px; font-size: 11.5px; font-weight: 700;
+      cursor: pointer; transition: 0.18s; font-family: inherit; white-space: nowrap;
+    }
+    .zone-btn:hover {
+      background: #b45309; border-color: #fde047; transform: translateY(-2px);
+    }
+
+    /* Hints badge */
+    .hint-box {
+      position: fixed; bottom: 72px; left: 14px; z-index: 18;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 10px; padding: 7px 11px;
+      font-size: 11px; color: #cbd5e1; line-height: 1.5;
+      pointer-events: none;
+    }
+
+    /* Interactive Dialogue / Zone Inspector Modal */
+    .inspector {
+      position: fixed; bottom: 76px; right: 16px; z-index: 25;
+      width: 330px; max-width: calc(100vw - 32px);
+      background: rgba(34, 19, 12, 0.95);
+      border: 3px solid #f59e0b;
+      box-shadow: 0 0 0 2px #451a03, 0 16px 40px rgba(0,0,0,0.65);
+      border-radius: 14px; padding: 14px 16px;
+      display: none; animation: popIn 0.18s ease-out;
+    }
+    .inspector.open { display: block; }
+    .ins-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px;
+    }
+    .ins-title { font-size: 14px; font-weight: 800; color: #fde68a; }
+    .ins-close {
+      background: none; border: none; color: #fca5a5; font-size: 16px;
+      cursor: pointer; font-weight: 800; padding: 0 4px;
+    }
+    .ins-desc { font-size: 12px; color: #e2e8f0; line-height: 1.5; margin-bottom: 10px; }
+    .ins-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .ins-tag {
+      background: rgba(217, 119, 6, 0.22); border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fef3c7; border-radius: 6px; padding: 3px 7px; font-size: 10.5px;
+    }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="world"></canvas>
+
+  <!-- Top-Left RPG Title HUD -->
+  <div class="hud-top-left">
+    <div class="hud-title">
+      <span class="live-dot"></span>
+      <span>🎄 LÀNG GIÁNG SINH • TANPPHAT</span>
+    </div>
+    <div class="hud-sub">Discord Village 2D • Bấm vào nhà / NPC để xem</div>
+  </div>
+
+  <!-- Top-Right Stardew Live Clock & Environment Controls -->
+  <div class="hud-top-right">
+    <div class="clock-row">
+      <span id="dateLabel">Winter • --/--</span>
+      <span id="phaseIcon">🌙</span>
+    </div>
+    <div class="clock-div"></div>
+    <div class="clock-row">
+      <span id="clockLabel">--:--:-- ICT</span>
+      <span id="weatherLabel">❄️ Tuyết</span>
+    </div>
+    <div class="controls-row">
+      <button class="pill-btn active" data-mode="live" onclick="setTimeMode('live', this)">LIVE</button>
+      <button class="pill-btn" data-mode="day" onclick="setTimeMode('day', this)">Sáng</button>
+      <button class="pill-btn" data-mode="sunset" onclick="setTimeMode('sunset', this)">Chiều</button>
+      <button class="pill-btn" data-mode="night" onclick="setTimeMode('night', this)">Đêm</button>
+      <button class="pill-btn" id="snowBtn" onclick="cycleSnow()">❄ Tuyết</button>
+    </div>
+  </div>
+
+  <!-- Controls Hint -->
+  <div class="hint-box">
+    🎮 <b>WASD / Phím mũi tên:</b> Điều khiển TanPPhat đi dạo<br />
+    🖱️ <b>Kéo chuột / Cuộn:</b> Di chuyển &amp; Zoom bản đồ • <b>Click:</b> Xem khu vực &amp; NPC
+  </div>
+
+  <!-- Inspector Dialogue Card -->
+  <div class="inspector" id="inspector">
+    <div class="ins-head">
+      <div class="ins-title" id="insTitle">Khu vực</div>
+      <button class="ins-close" onclick="closeInspector()">✕</button>
+    </div>
+    <div class="ins-desc" id="insDesc"></div>
+    <div class="ins-tags" id="insTags"></div>
+  </div>
+
+  <!-- Bottom Quick-Teleport Bar -->
+  <div class="zone-bar">
+    <button class="zone-btn" onclick="focusZone('workshop')">🎅 Xưởng Quản Gia</button>
+    <button class="zone-btn" onclick="focusZone('porch')">🎁 Hiên Giáng Sinh</button>
+    <button class="zone-btn" onclick="focusZone('cocoa')">☕ Sảnh Cacao Ấm</button>
+    <button class="zone-btn" onclick="focusZone('stage')">🔥 Đêm Hội Lò Sưởi</button>
+    <button class="zone-btn" onclick="focusZone('shrine')">✨ Đền Nến &amp; Trăng</button>
+    <button class="zone-btn" onclick="focusZone('afk')">🌙 Phòng Ngủ AFK</button>
+    <button class="zone-btn" onclick="followHero()">🐾 Theo TanPPhat</button>
+  </div>
+
+<script>
+// =====================================================================
+//  DỄ TÙY CHỈNH: Thêm hoặc sửa tên thành viên Discord của bạn ngay tại đây!
+// =====================================================================
+const MEMBERS = [
+  {
+    id: "tanpphat", name: "TanPPhat", role: "Chủ Làng • Dev rua-bot",
+    x: 820, y: 690, color: "#0ea5e9", hat: "santa", scarf: "#ef4444",
+    homeX: 820, homeY: 690, patrolR: 150, speed: 62, isHero: true,
+    quotes: ["Đang build rua-bot!", "Vào #sảnh-cacao-ấm nào ☕", "Giáng sinh an lành 🎄"],
+    bio: "Chủ server & lập trình viên Python/JS. Đang phát triển rua-bot và chăm sóc ngôi làng mùa đông."
+  },
+  {
+    id: "ruabot", name: "Rùa-Bot", role: "Bot Quản Gia • Xưởng Rùa Noel",
+    x: 410, y: 390, color: "#38bdf8", hat: "robot", scarf: null,
+    homeX: 410, homeY: 390, patrolR: 110, speed: 48,
+    quotes: ["Beep boop! Hệ thống ổn định", "Đang quét #nhật-ký-automod 🛡️", "Xưởng Rùa Noel 24/7 🤖"],
+    bio: "Trợ lý tự động hóa tại #xưởng-rùa-noel, canh gác #nhật-ký-automod và phục vụ cả làng."
+  },
+  {
+    id: "lofigirl", name: "Lofi Girl", role: "DJ • Sân Khấu Giáng Sinh",
+    x: 1365, y: 455, color: "#f43f5e", hat: "headphones", scarf: "#facc15",
+    homeX: 1365, homeY: 455, patrolR: 12, speed: 12,
+    quotes: ["♪ Chill lo-fi bên lò sưởi ♫", "Đang phát nhạc Giáng Sinh 🎙️", "Gác Đĩa Than chill quá ♪"],
+    bio: "Luôn túc trực trên 🎙️ Sân Khấu Giáng Sinh phát những giai điệu lo-fi ấm áp suốt đêm đông."
+  },
+  {
+    id: "tin", name: "Tín", role: "Cao Thủ Trốn Tìm",
+    x: 1620, y: 745, color: "#a855f7", hat: "oni", scarf: "#22c55e",
+    homeX: 1620, homeY: 745, patrolR: 95, speed: 78,
+    quotes: ["Đố tìm thấy Tín 👺", "Suỵt! Đang trốn nè...", "Hù!! 😆"],
+    bio: "Chủ nhân của khu 👺 Góc Trốn Tìm Của Tín — lúc ẩn lúc hiện sau mấy rặng thông phủ tuyết."
+  },
+  {
+    id: "butler", name: "Quản Gia Noel", role: "Đón Khách • Hiên Nhà",
+    x: 420, y: 865, color: "#b91c1c", hat: "santa", scarf: "#fef3c7",
+    homeX: 420, homeY: 865, patrolR: 115, speed: 44,
+    quotes: ["Nhớ đọc #nội-quy-mùa-đông 📜", "Nhận phòng ở #quầy-nhận-phòng 🔑", "Chào mừng tới làng! 🎁"],
+    bio: "Người giữ chìa khóa tại #quầy-nhận-phòng, ghi chép #sổ-trực-đêm và #sổ-ân-nhân."
+  },
+  {
+    id: "deutsch", name: "Hội Học Tiếng Đức", role: "Thành viên • #học-tiếng-đức",
+    x: 845, y: 525, color: "#eab308", hat: "beanie", scarf: "#1e293b",
+    homeX: 845, homeY: 525, patrolR: 85, speed: 42,
+    quotes: ["Guten Tag! 🇩🇪", "Frohe Weihnachten! 🎄", "Der, Die, Das... 📚"],
+    bio: "Nhóm chăm chỉ học từ vựng và luyện nói mỗi ngày tại #học-tiếng-đức cạnh Sảnh Cacao."
+  },
+  {
+    id: "mixifan", name: "Cư Dân Radio Mixi", role: "Thành viên • Gác Radio Mixi",
+    x: 1265, y: 715, color: "#16a34a", hat: "beanie", scarf: "#f97316",
+    homeX: 1265, homeY: 715, patrolR: 95, speed: 50,
+    quotes: ["Bật 📻 Gác Radio Mixi lên!", "Tối nay kể chuyện bên lò sưởi 🔥", "Độ quá anh em ơi!"],
+    bio: "Chuyên tụ họp buổi tối tại 📻 Gác Radio Mixi và 🔥 Chuyện Bên Lò Sưởi."
+  },
+  {
+    id: "sleeper", name: "Thành Viên AFK", role: "Đang ngủ • Phòng Ngủ (AFK)",
+    x: 1545, y: 1035, color: "#64748b", hat: "nightcap", scarf: null,
+    homeX: 1545, homeY: 1035, patrolR: 14, speed: 10, sleeping: true,
+    quotes: ["Zzz... 💤", "Đừng gọi, đang AFK..."],
+    bio: "Đang nghỉ ngơi yên bình trong 🌙 Dãy Phòng Yên Tĩnh — Phòng Ngủ (AFK)."
+  }
+];
+
+// =====================================================================
+//  5 KHU VỰC DISCORD TRÊN BẢN ĐỒ (2000 x 1350)
+// =====================================================================
+const WORLD_W = 2000;
+const WORLD_H = 1350;
+
+const ZONES = [
+  {
+    id: "workshop", x: 240, y: 170, w: 340, h: 200,
+    title: "🎅 XƯỞNG QUẢN GIA NOEL",
+    desc: "Trung tâm vận hành server & xưởng chế tạo Rùa-Bot. Nơi phát bản tin mới nhất và giữ nhịp cho cả ngôi làng.",
+    channels: ["🕯️ bản-tin-quản-gia", "🤖 xưởng-rùa-noel", "🛡️ nhật-ký-automod"],
+    roof: "#991b1b", wall: "#d97706", style: "workshop"
+  },
+  {
+    id: "porch", x: 220, y: 740, w: 320, h: 195,
+    title: "🎁 HIÊN NHÀ GIÁNG SINH",
+    desc: "Cổng chào rực rỡ với cây thông khổng lồ, quầy nhận phòng cho thành viên mới và sổ trực đêm.",
+    channels: ["🎄 cổng-cây-thông", "❄️ hẹn-ngày-tuyết-tan", "📜 nội-quy-mùa-đông", "💎 sổ-ân-nhân", "📖 sổ-trực-đêm", "🔑 quầy-nhận-phòng"],
+    roof: "#166534", wall: "#b45309", style: "inn"
+  },
+  {
+    id: "cocoa", x: 740, y: 310, w: 360, h: 215,
+    title: "☕ SẢNH CACAO ẤM (Góc Tụ Hợp)",
+    desc: "Trái tim ấm cúng nhất server! Nơi uống cacao nóng, học tiếng Đức, nghe đĩa than, trao đổi game và gửi thư Noel.",
+    channels: ["☕ sảnh-cacao-ấm", "🇩🇪 học-tiếng-đức", "🎵 gác-đĩa-than", "🔗 kệ-link-trò-chơi", "📮 hòm-thư-noel"],
+    roof: "#b91c1c", wall: "#e2b887", style: "cafe"
+  },
+  {
+    id: "shrine", x: 800, y: 810, w: 280, h: 185,
+    title: "🕯️ ĐỀN NẾN CỔ & LỜI NGUYỆN TRĂNG NON",
+    desc: "Góc tâm linh yên bình bên hồ tuyết lung linh ánh nến, nơi mọi người gửi gắm lời ước dưới trăng non.",
+    channels: ["🕯️ đền-nến-cổ", "✨ lời-nguyện-trăng-non"],
+    roof: "#4c1d95", wall: "#64748b", style: "shrine"
+  },
+  {
+    id: "stage", x: 1240, y: 310, w: 350, h: 215,
+    title: "🔥 ĐÊM HỘI BÊN LÒ SƯỞI",
+    desc: "Quảng trường lễ hội sôi động nhất! Sân khấu Giáng Sinh cùng Lofi Girl, lửa trại kể chuyện, Gác Radio Mixi và góc bí ẩn.",
+    channels: ["🎙️ Sân Khấu Giáng Sinh (Lofi Girl)", "🔥 Chuyện Bên Lò Sưởi", "📻 Gác Radio Mixi", "🔞 Phòng Kín Nửa Đêm", "👺 Góc Trốn Tìm Của Tín"],
+    roof: "#7c2d12", wall: "#92400e", style: "stage"
+  },
+  {
+    id: "afk", x: 1380, y: 890, w: 310, h: 190,
+    title: "🌙 DÃY PHÒNG YÊN TĨNH (AFK)",
+    desc: "Khu nhà gỗ phủ tuyết êm đềm bên bờ suối dành cho các thành viên treo máy nghỉ ngơi và ngủ trưa.",
+    channels: ["💤 Phòng Ngủ (AFK)"],
+    roof: "#1e3a8a", wall: "#cbd5e1", style: "afk"
+  }
+];
+
+// =====================================================================
+//  CANVAS ENGINE & CAMERA
+// =====================================================================
+const canvas = document.getElementById("world");
+const ctx = canvas.getContext("2d");
+
+let dpr = window.devicePixelRatio || 1;
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  canvas.width = window.innerWidth * dpr;
+  canvas.height = window.innerHeight * dpr;
+}
+window.addEventListener("resize", resize);
+resize();
+
+const cam = {
+  x: 920, y: 640, targetX: 920, targetY: 640,
+  zoom: 0.92, targetZoom: 0.92,
+  dragging: false, lastX: 0, lastY: 0, followHero: false
+};
+
+let timeMode = "live"; // live | day | sunset | night
+let snowLevel = 1;     // 0: off, 1: gentle, 2: blizzard
+const keys = {};
+
+// Generate pine trees around the winter village
+const trees = [];
+(function initTrees() {
+  const seedRng = (s) => () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+  const rng = seedRng(202612);
+  // Perimeter snowy pines
+  for (let x = 45; x < WORLD_W - 40; x += 82) {
+    trees.push({ x: x + rng() * 25, y: 42 + rng() * 45, s: 0.95 + rng() * 0.35 });
+    trees.push({ x: x + rng() * 25, y: WORLD_H - 75 + rng() * 25, s: 0.95 + rng() * 0.35 });
+  }
+  for (let y = 120; y < WORLD_H - 120; y += 92) {
+    trees.push({ x: 45 + rng() * 45, y: y + rng() * 25, s: 0.9 + rng() * 0.35 });
+    trees.push({ x: WORLD_W - 85 + rng() * 35, y: y + rng() * 25, s: 0.9 + rng() * 0.35 });
+  }
+  // Extra decorative trees (including Tín's hide-and-seek grove!)
+  const spots = [
+    [640, 230], [670, 285], [1160, 220], [1690, 240], [1740, 310],
+    [1570, 680], [1645, 675], [1710, 725], [1590, 785], [1685, 800],
+    [140, 520], [185, 610], [645, 760], [610, 960], [1180, 940]
+  ];
+  for (const [tx, ty] of spots) trees.push({ x: tx, y: ty, s: 0.9 + rng() * 0.3 });
+})();
+
+// Streetlamps along snowy village roads
+const lamps = [
+  { x: 560, y: 580 }, { x: 750, y: 580 }, { x: 1095, y: 580 }, { x: 1290, y: 580 },
+  { x: 650, y: 740 }, { x: 1165, y: 740 }, { x: 560, y: 980 }, { x: 1320, y: 980 }
+];
+
+// Snowflakes
+const flakes = Array.from({ length: 180 }, () => ({
+  x: Math.random() * 2200,
+  y: Math.random() * 1400,
+  r: 1.5 + Math.random() * 3,
+  vy: 24 + Math.random() * 42,
+  vx: -12 + Math.random() * 24,
+  phase: Math.random() * Math.PI * 2
+}));
+
+// Cat companion following TanPPhat
+const cat = { x: 785, y: 705, tail: 0 };
+
+// Initialize NPC wander targets
+MEMBERS.forEach((m, i) => {
+  m.tx = m.homeX; m.ty = m.homeY;
+  m.wait = 1 + (i % 4) * 0.8;
+  m.dir = 1; m.walkT = Math.random() * 10;
+  m.quoteIdx = i % m.quotes.length;
+  m.quoteTimer = 3 + (i * 1.7) % 6;
+});
+
+// =====================================================================
+//  REAL-TIME CLOCK & LIGHTING (VIETNAM UTC+7)
+// =====================================================================
+function getVietnamTime() {
+  const now = new Date();
+  const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+  return new Date(utcMs + 7 * 3600000);
+}
+
+function getCurrentPhase() {
+  if (timeMode !== "live") return timeMode;
+  const h = getVietnamTime().getHours();
+  if (h >= 6 && h < 17) return "day";
+  if (h >= 17 && h < 19) return "sunset";
+  return "night";
+}
+
+function updateClockHUD() {
+  const vn = getVietnamTime();
+  const pad = (n) => String(n).padStart(2, "0");
+  const phase = getCurrentPhase();
+  document.getElementById("clockLabel").textContent =
+    `${pad(vn.getHours())}:${pad(vn.getMinutes())}:${pad(vn.getSeconds())} ICT`;
+  document.getElementById("dateLabel").textContent =
+    `Winter • ${pad(vn.getDate())}/${pad(vn.getMonth() + 1)}`;
+  document.getElementById("phaseIcon").textContent =
+    phase === "day" ? "☀️" : phase === "sunset" ? "🌇" : "🌙";
+  document.getElementById("weatherLabel").textContent =
+    snowLevel === 0 ? "✨ Quang" : snowLevel === 1 ? "❄️ Tuyết nhẹ" : "🌨 Bão tuyết";
+}
+setInterval(updateClockHUD, 1000);
+updateClockHUD();
+
+function setTimeMode(mode, btn) {
+  timeMode = mode;
+  document.querySelectorAll(".pill-btn[data-mode]").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  updateClockHUD();
+}
+function cycleSnow() {
+  snowLevel = (snowLevel + 1) % 3;
+  document.getElementById("snowBtn").textContent =
+    snowLevel === 0 ? "✨ Tắt tuyết" : snowLevel === 1 ? "❄ Tuyết" : "🌨 Bão tuyết";
+  updateClockHUD();
+}
+
+// =====================================================================
+//  CAMERA NAVIGATION, INTERACTION & KEYBOARD
+// =====================================================================
+function focusZone(id) {
+  const z = ZONES.find(item => item.id === id);
+  if (!z) return;
+  cam.followHero = false;
+  cam.targetX = z.x + z.w / 2;
+  cam.targetY = z.y + z.h / 2;
+  cam.targetZoom = 1.05;
+  openInspector(z.title, z.desc, z.channels);
+}
+
+function followHero() {
+  cam.followHero = true;
+  cam.targetZoom = 1.15;
+  const hero = MEMBERS[0];
+  openInspector(`🐾 ${hero.name} (${hero.role})`, hero.bio, ["WASD / Mũi tên để tự điều khiển", "Mèo khăn đỏ đi theo sau"]);
+}
+
+function openInspector(title, desc, tags) {
+  document.getElementById("insTitle").textContent = title;
+  document.getElementById("insDesc").textContent = desc;
+  const tagBox = document.getElementById("insTags");
+  tagBox.innerHTML = "";
+  (tags || []).forEach(t => {
+    const el = document.createElement("span");
+    el.className = "ins-tag";
+    el.textContent = t;
+    tagBox.appendChild(el);
+  });
+  document.getElementById("inspector").classList.add("open");
+}
+function closeInspector() {
+  document.getElementById("inspector").classList.remove("open");
+}
+
+function screenToWorld(sx, sy) {
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight / 2;
+  return {
+    x: (sx - cx) / cam.zoom + cam.x,
+    y: (sy - cy) / cam.zoom + cam.y
+  };
+}
+
+let dragMoved = false;
+canvas.addEventListener("mousedown", (e) => {
+  cam.dragging = true; dragMoved = false;
+  cam.lastX = e.clientX; cam.lastY = e.clientY;
+});
+window.addEventListener("mousemove", (e) => {
+  if (!cam.dragging) return;
+  const dx = e.clientX - cam.lastX;
+  const dy = e.clientY - cam.lastY;
+  if (Math.hypot(dx, dy) > 4) dragMoved = true;
+  cam.lastX = e.clientX; cam.lastY = e.clientY;
+  cam.followHero = false;
+  cam.targetX -= dx / cam.zoom;
+  cam.targetY -= dy / cam.zoom;
+});
+window.addEventListener("mouseup", (e) => {
+  if (cam.dragging && !dragMoved) handleWorldClick(e.clientX, e.clientY);
+  cam.dragging = false;
+});
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.1 : 0.9;
+  cam.targetZoom = Math.max(0.55, Math.min(1.85, cam.targetZoom * factor));
+}, { passive: false });
+
+window.addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; });
+window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+
+function handleWorldClick(sx, sy) {
+  const pt = screenToWorld(sx, sy);
+  // Check NPC click first
+  for (const m of MEMBERS) {
+    if (Math.hypot(pt.x - m.x, pt.y - (m.y - 14)) < 26) {
+      openInspector(`👤 ${m.name}`, `${m.role}\n\n${m.bio}`, m.quotes);
+      return;
+    }
+  }
+  // Check Zone click
+  for (const z of ZONES) {
+    if (pt.x >= z.x && pt.x <= z.x + z.w && pt.y >= z.y && pt.y <= z.y + z.h) {
+      openInspector(z.title, z.desc, z.channels);
+      return;
+    }
+  }
+  closeInspector();
+}
+
+// =====================================================================
+//  DRAWING HELPERS
+// =====================================================================
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+function drawTree(t, time) {
+  const { x, y, s } = t;
+  const sway = Math.sin(time * 1.4 + x * 0.02) * 1.6;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  // Shadow
+  ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+  ctx.beginPath(); ctx.ellipse(0, 26, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
+  // Trunk
+  ctx.fillStyle = "#5c341f";
+  ctx.fillRect(-5, 8, 10, 18);
+  // Layered snowy pine triangles
+  const layers = [
+    { y: 12, w: 28, h: 24, c: "#14532d" },
+    { y: -4, w: 23, h: 22, c: "#166534" },
+    { y: -18, w: 17, h: 20, c: "#15803d" }
+  ];
+  layers.forEach((l, idx) => {
+    const dx = sway * (idx + 1) * 0.35;
+    ctx.fillStyle = l.c;
+    ctx.beginPath();
+    ctx.moveTo(dx, l.y - l.h);
+    ctx.lineTo(-l.w + dx * 0.3, l.y);
+    ctx.lineTo(l.w + dx * 0.3, l.y);
+    ctx.closePath();
+    ctx.fill();
+    // Snow cap on branches
+    ctx.fillStyle = "#f1f5f9";
+    ctx.beginPath();
+    ctx.moveTo(dx, l.y - l.h);
+    ctx.lineTo(-l.w * 0.48 + dx * 0.5, l.y - l.h * 0.42);
+    ctx.lineTo(0 + dx * 0.6, l.y - l.h * 0.52);
+    ctx.lineTo(l.w * 0.48 + dx * 0.5, l.y - l.h * 0.42);
+    ctx.closePath();
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function drawBigChristmasTree(x, y, time, lightsOn) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+  ctx.beginPath(); ctx.ellipse(0, 48, 44, 14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#78350f";
+  ctx.fillRect(-10, 22, 20, 26);
+
+  const tiers = [
+    { y: 26, w: 52, h: 42, c: "#14532d" },
+    { y: -4, w: 42, h: 38, c: "#166534" },
+    { y: -32, w: 32, h: 34, c: "#15803d" },
+    { y: -56, w: 20, h: 28, c: "#16a34a" }
+  ];
+  tiers.forEach(t => {
+    ctx.fillStyle = t.c;
+    ctx.beginPath();
+    ctx.moveTo(0, t.y - t.h);
+    ctx.lineTo(-t.w, t.y);
+    ctx.lineTo(t.w, t.y);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Glowing star on top
+  const starPulse = 0.8 + 0.2 * Math.sin(time * 4);
+  if (lightsOn) {
+    const g = ctx.createRadialGradient(0, -86, 2, 0, -86, 36);
+    g.addColorStop(0, `rgba(254, 240, 138, ${0.85 * starPulse})`);
+    g.addColorStop(1, "rgba(254, 240, 138, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, -86, 36, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = "#facc15";
+  ctx.beginPath(); ctx.arc(0, -86, 8, 0, Math.PI * 2); ctx.fill();
+
+  // Twinkling ornaments
+  const bulbs = [
+    [-22, 12, "#ef4444"], [18, 14, "#38bdf8"], [0, 6, "#facc15"],
+    [-16, -16, "#f472b6"], [15, -18, "#22c55e"], [-9, -40, "#facc15"], [10, -42, "#ef4444"]
+  ];
+  bulbs.forEach(([bx, by, col], i) => {
+    const blink = 0.55 + 0.45 * Math.sin(time * 3.5 + i * 1.1);
+    ctx.fillStyle = col;
+    ctx.globalAlpha = blink;
+    ctx.beginPath(); ctx.arc(bx, by, 4.2, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Gift boxes around base
+  const gifts = [[-32, 32, "#ef4444", "#facc15"], [20, 34, "#3b82f6", "#ffffff"], [-6, 40, "#a855f7", "#fde047"]];
+  gifts.forEach(([gx, gy, c1, c2]) => {
+    ctx.fillStyle = c1; ctx.fillRect(gx, gy, 16, 13);
+    ctx.fillStyle = c2; ctx.fillRect(gx + 6.5, gy, 3, 13); ctx.fillRect(gx, gy + 5, 16, 3);
+  });
+  ctx.restore();
+}
+
+function drawBuilding(z, time, lightsOn) {
+  ctx.save();
+  ctx.translate(z.x, z.y);
+
+  // Soft snow-bank shadow
+  ctx.fillStyle = "rgba(15, 23, 42, 0.24)";
+  roundRect(10, z.h - 24, z.w - 20, 30, 12); ctx.fill();
+
+  const winColor = lightsOn ? "#fde047" : "#93c5fd";
+
+  // Building body
+  ctx.fillStyle = z.wall;
+  roundRect(16, 68, z.w - 32, z.h - 82, 8); ctx.fill();
+  ctx.strokeStyle = "#451a03"; ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Horizontal wood plank texture
+  ctx.strokeStyle = "rgba(69, 26, 3, 0.22)"; ctx.lineWidth = 1.5;
+  for (let py = 86; py < z.h - 20; py += 16) {
+    ctx.beginPath(); ctx.moveTo(18, py); ctx.lineTo(z.w - 18, py); ctx.stroke();
+  }
+
+  // Snow-covered pitched roof
+  ctx.fillStyle = z.roof;
+  ctx.beginPath();
+  ctx.moveTo(0, 74);
+  ctx.lineTo(z.w / 2, 10);
+  ctx.lineTo(z.w, 74);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 2.5; ctx.stroke();
+
+  // Thick white snow blanket along roof ridge
+  ctx.fillStyle = "#f8fafc";
+  ctx.beginPath();
+  ctx.moveTo(10, 68);
+  ctx.lineTo(z.w / 2, 10);
+  ctx.lineTo(z.w - 10, 68);
+  ctx.lineTo(z.w - 26, 60);
+  ctx.lineTo(z.w / 2, 26);
+  ctx.lineTo(26, 60);
+  ctx.closePath();
+  ctx.fill();
+
+  // Chimney + animated smoke puffs (for cozy heated houses)
+  if (z.style === "workshop" || z.style === "cafe" || z.style === "inn") {
+    const cx = z.w - 64;
+    ctx.fillStyle = "#64748b"; ctx.fillRect(cx, 12, 22, 34);
+    ctx.fillStyle = "#475569"; ctx.fillRect(cx - 3, 10, 28, 6);
+    for (let i = 0; i < 3; i++) {
+      const p = ((time * 0.45 + i * 0.33) % 1);
+      ctx.fillStyle = `rgba(241, 245, 249, ${(1 - p) * 0.65})`;
+      ctx.beginPath();
+      ctx.arc(cx + 11 + p * 22, 6 - p * 46, 5 + p * 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Door
+  ctx.fillStyle = "#78350f";
+  roundRect(z.w / 2 - 20, z.h - 68, 40, 54, 4); ctx.fill();
+  ctx.fillStyle = "#facc15";
+  ctx.beginPath(); ctx.arc(z.w / 2 + 12, z.h - 40, 3, 0, Math.PI * 2); ctx.fill();
+
+  // Warm windows
+  const winPositions = [44, z.w - 92];
+  winPositions.forEach(wx => {
+    ctx.fillStyle = "#451a03";
+    roundRect(wx, 94, 48, 36, 4); ctx.fill();
+    ctx.fillStyle = winColor;
+    roundRect(wx + 4, 98, 40, 28, 2); ctx.fill();
+    ctx.strokeStyle = "#78350f"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(wx + 24, 98); ctx.lineTo(wx + 24, 126);
+    ctx.moveTo(wx + 4, 112); ctx.lineTo(wx + 44, 112);
+    ctx.stroke();
+  });
+
+  // Special Zone Decor
+  if (z.style === "workshop") {
+    // Levitating Rùa-Bot Cyan Crystal
+    const bob = Math.sin(time * 3) * 6;
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.moveTo(z.w / 2, -20 + bob); ctx.lineTo(z.w / 2 + 11, -6 + bob);
+    ctx.lineTo(z.w / 2, 8 + bob); ctx.lineTo(z.w / 2 - 11, -6 + bob);
+    ctx.closePath(); ctx.fill();
+  }
+  if (z.style === "stage") {
+    // Festive string lights across the roof
+    for (let i = 0; i < 9; i++) {
+      const lx = 26 + i * ((z.w - 52) / 8);
+      const ly = 72 + Math.sin(i * 0.9) * 5;
+      ctx.fillStyle = ["#ef4444", "#facc15", "#38bdf8", "#22c55e"][i % 4];
+      ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  if (z.style === "afk") {
+    // Floating Zzz above AFK cabin
+    const zp = (time * 0.5) % 1;
+    ctx.fillStyle = `rgba(186, 230, 253, ${1 - zp})`;
+    ctx.font = "bold 16px monospace";
+    ctx.fillText("Zzz", z.w - 50 + zp * 16, 20 - zp * 26);
+  }
+
+  // Wooden Zone Nameplate Sign
+  ctx.fillStyle = "rgba(38, 20, 12, 0.9)";
+  roundRect(z.w / 2 - 118, z.h - 4, 236, 26, 7); ctx.fill();
+  ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = "#fef3c7";
+  ctx.font = "bold 11.5px JetBrains Mono, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(z.title, z.w / 2, z.h + 13);
+
+  ctx.restore();
+}
+
+function drawCampfire(x, y, time) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Warm glow ring
+  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 72);
+  g.addColorStop(0, "rgba(251, 146, 60, 0.55)");
+  g.addColorStop(1, "rgba(251, 146, 60, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, 72, 0, Math.PI * 2); ctx.fill();
+
+  // Sitting logs around fire
+  ctx.fillStyle = "#78350f";
+  roundRect(-52, -8, 16, 26, 4); ctx.fill();
+  roundRect(36, -8, 16, 26, 4); ctx.fill();
+  roundRect(-14, 28, 28, 13, 4); ctx.fill();
+
+  // Firewood cross
+  ctx.fillStyle = "#451a03";
+  ctx.fillRect(-14, 4, 28, 7);
+  ctx.fillStyle = "#92400e";
+  ctx.fillRect(-10, 0, 20, 7);
+
+  // Flickering flames
+  const f1 = 1 + Math.sin(time * 12) * 0.14;
+  const f2 = 1 + Math.cos(time * 15) * 0.16;
+  ctx.fillStyle = "#f97316";
+  ctx.beginPath();
+  ctx.moveTo(-12, 6); ctx.quadraticCurveTo(0, -24 * f1, 12, 6); ctx.fill();
+  ctx.fillStyle = "#facc15";
+  ctx.beginPath();
+  ctx.moveTo(-7, 6); ctx.quadraticCurveTo(0, -14 * f2, 7, 6); ctx.fill();
+
+  ctx.fillStyle = "#fef3c7";
+  ctx.font = "bold 10.5px monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("🔥 Chuyện Bên Lò Sưởi", 0, 56);
+  ctx.restore();
+}
+
+function drawNPC(m, time) {
+  ctx.save();
+  ctx.translate(m.x, m.y);
+  const moving = Math.hypot(m.tx - m.x, m.ty - m.y) > 4 || m.manualMove;
+  const swing = moving ? Math.sin(m.walkT * 10) * 5 : 0;
+  const bob = moving ? Math.abs(Math.sin(m.walkT * 10)) * -3 : Math.sin(time * 2.5 + m.homeX) * 1;
+
+  // Shadow
+  ctx.fillStyle = "rgba(15, 23, 42, 0.3)";
+  ctx.beginPath(); ctx.ellipse(0, 4, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.save();
+  ctx.translate(0, bob);
+
+  // Legs
+  ctx.fillStyle = "#1e293b";
+  roundRect(-6, -10 + swing * 0.4, 5, 11, 2); ctx.fill();
+  roundRect(1, -10 - swing * 0.4, 5, 11, 2); ctx.fill();
+
+  // Body
+  ctx.fillStyle = m.color;
+  roundRect(-9, -24, 18, 16, 5); ctx.fill();
+
+  // Arms
+  ctx.fillStyle = m.color;
+  roundRect(-13, -22 - swing * 0.45, 4, 11, 2); ctx.fill();
+  roundRect(9, -22 + swing * 0.45, 4, 11, 2); ctx.fill();
+
+  // Scarf
+  if (m.scarf) {
+    ctx.fillStyle = m.scarf;
+    roundRect(-9, -25, 18, 5, 2); ctx.fill();
+    ctx.fillRect(3, -22, 4, 9);
+  }
+
+  // Head
+  ctx.fillStyle = m.hat === "robot" ? "#bae6fd" : "#fed7aa";
+  ctx.beginPath(); ctx.arc(0, -32, 8.5, 0, Math.PI * 2); ctx.fill();
+
+  // Eyes
+  ctx.fillStyle = "#0f172a";
+  if (m.sleeping) {
+    ctx.fillRect(-4, -32, 3, 1.5); ctx.fillRect(1, -32, 3, 1.5);
+  } else {
+    ctx.beginPath(); ctx.arc(-3 + m.dir * 1.2, -32, 1.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(3 + m.dir * 1.2, -32, 1.3, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Hats / Signature Accessories
+  if (m.hat === "santa") {
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath(); ctx.moveTo(-9, -37); ctx.lineTo(2, -50); ctx.lineTo(9, -37); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    roundRect(-10, -39, 20, 4, 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(2, -50, 3.2, 0, Math.PI * 2); ctx.fill();
+  } else if (m.hat === "headphones") {
+    ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, -33, 9.5, Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(-11, -35, 4, 7); ctx.fillRect(7, -35, 4, 7);
+    // Floating music note
+    const np = (time * 0.7) % 1;
+    ctx.fillStyle = `rgba(250, 204, 21, ${1 - np})`;
+    ctx.font = "bold 13px sans-serif";
+    ctx.fillText("♪", 14 + np * 12, -38 - np * 18);
+  } else if (m.hat === "robot") {
+    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -40); ctx.lineTo(0, -48); ctx.stroke();
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath(); ctx.arc(0, -49, 3, 0, Math.PI * 2); ctx.fill();
+  } else if (m.hat === "oni") {
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath(); ctx.moveTo(-5, -39); ctx.lineTo(-8, -46); ctx.lineTo(-2, -40); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(5, -39); ctx.lineTo(8, -46); ctx.lineTo(2, -40); ctx.fill();
+  } else if (m.hat === "beanie") {
+    ctx.fillStyle = "#334155";
+    ctx.beginPath(); ctx.arc(0, -36, 8.5, Math.PI, 0); ctx.fill();
+  }
+
+  ctx.restore();
+
+  // Name tag below feet
+  ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+  ctx.font = "bold 10.5px JetBrains Mono, monospace";
+  const tw = ctx.measureText(m.name).width + 10;
+  roundRect(-tw / 2, 7, tw, 16, 5); ctx.fill();
+  ctx.fillStyle = m.isHero ? "#fde047" : "#f8fafc";
+  ctx.textAlign = "center";
+  ctx.fillText(m.name, 0, 18.5);
+
+  // Periodic speech bubble
+  if (m.quoteTimer < 2.6) {
+    const q = m.quotes[m.quoteIdx];
+    ctx.font = "bold 10px JetBrains Mono, monospace";
+    const qw = ctx.measureText(q).width + 14;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+    roundRect(-qw / 2, -72, qw, 20, 7); ctx.fill();
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText(q, 0, -59);
+  }
+  ctx.restore();
+}
+
+function drawCatCompanion(time) {
+  ctx.save();
+  ctx.translate(cat.x, cat.y);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+  ctx.beginPath(); ctx.ellipse(0, 3, 9, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  // Wagging tail
+  const wag = Math.sin(time * 5) * 4;
+  ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 3.5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-7, -5); ctx.quadraticCurveTo(-14, -10 + wag, -12, -16 + wag); ctx.stroke();
+  // Body + red scarf
+  ctx.fillStyle = "#cbd5e1";
+  ctx.beginPath(); ctx.ellipse(0, -5, 8, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ef4444";
+  roundRect(-6, -11, 12, 4, 2); ctx.fill();
+  // Head + ears
+  ctx.fillStyle = "#e2e8f0";
+  ctx.beginPath(); ctx.arc(2, -14, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#94a3b8";
+  ctx.beginPath(); ctx.moveTo(-3, -18); ctx.lineTo(-1, -24); ctx.lineTo(2, -19); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(3, -19); ctx.lineTo(6, -24); ctx.lineTo(7, -18); ctx.fill();
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, -15, 1.8, 1.8); ctx.fillRect(4, -15, 1.8, 1.8);
+  ctx.restore();
+}
+
+// =====================================================================
+//  MAIN GAME LOOP
+// =====================================================================
+let lastTs = performance.now();
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastTs) / 1000);
+  lastTs = now;
+  const time = now / 1000;
+  const phase = getCurrentPhase();
+  const lightsOn = phase !== "day";
+
+  // 1. Update Hero (WASD / Arrow keys OR autonomous patrol)
+  const hero = MEMBERS[0];
+  let mx = 0, my = 0;
+  if (keys["w"] || keys["arrowup"]) my -= 1;
+  if (keys["s"] || keys["arrowdown"]) my += 1;
+  if (keys["a"] || keys["arrowleft"]) mx -= 1;
+  if (keys["d"] || keys["arrowright"]) mx += 1;
+
+  if (mx !== 0 || my !== 0) {
+    const len = Math.hypot(mx, my);
+    hero.x = Math.max(80, Math.min(WORLD_W - 80, hero.x + (mx / len) * 155 * dt));
+    hero.y = Math.max(100, Math.min(WORLD_H - 80, hero.y + (my / len) * 155 * dt));
+    hero.tx = hero.x; hero.ty = hero.y;
+    hero.dir = mx < 0 ? -1 : 1;
+    hero.walkT += dt * 1.4;
+    hero.manualMove = true;
+    cam.followHero = true;
+  } else {
+    hero.manualMove = false;
+  }
+
+  // 2. Update NPC AI wandering & speech timers
+  for (const m of MEMBERS) {
+    m.quoteTimer -= dt;
+    if (m.quoteTimer <= 0) {
+      m.quoteIdx = (m.quoteIdx + 1) % m.quotes.length;
+      m.quoteTimer = 7 + Math.random() * 6;
+    }
+    if (m.isHero && m.manualMove) continue;
+    const dist = Math.hypot(m.tx - m.x, m.ty - m.y);
+    if (dist < 4) {
+      m.wait -= dt;
+      if (m.wait <= 0) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = Math.random() * m.patrolR;
+        m.tx = m.homeX + Math.cos(ang) * rad;
+        m.ty = m.homeY + Math.sin(ang) * rad * 0.65;
+        m.wait = 1.8 + Math.random() * 3.5;
+      }
+    } else {
+      const vx = ((m.tx - m.x) / dist) * m.speed * dt;
+      const vy = ((m.ty - m.y) / dist) * m.speed * dt;
+      m.x += vx; m.y += vy;
+      m.dir = vx < 0 ? -1 : 1;
+      m.walkT += dt;
+    }
+  }
+
+  // Cat smoothly follows TanPPhat
+  const cdx = hero.x - 28 - cat.x;
+  const cdy = hero.y + 8 - cat.y;
+  if (Math.hypot(cdx, cdy) > 10) {
+    cat.x += cdx * Math.min(1, dt * 3.2);
+    cat.y += cdy * Math.min(1, dt * 3.2);
+  }
+
+  // 3. Smooth Camera
+  if (cam.followHero) {
+    cam.targetX = hero.x;
+    cam.targetY = hero.y;
+  }
+  cam.targetX = Math.max(200, Math.min(WORLD_W - 200, cam.targetX));
+  cam.targetY = Math.max(160, Math.min(WORLD_H - 160, cam.targetY));
+  cam.x += (cam.targetX - cam.x) * Math.min(1, dt * 7);
+  cam.y += (cam.targetY - cam.y) * Math.min(1, dt * 7);
+  cam.zoom += (cam.targetZoom - cam.zoom) * Math.min(1, dt * 7);
+
+  // =====================================================================
+  //  RENDER SCENE
+  // =====================================================================
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b132b";
+  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+  ctx.save();
+  ctx.translate(window.innerWidth / 2, window.innerHeight / 2);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x, -cam.y);
+
+  // 1. Cozy Winter Snow-Blanketed Ground
+  const groundGrad = ctx.createLinearGradient(0, 0, WORLD_W, WORLD_H);
+  groundGrad.addColorStop(0, "#dbeafe");
+  groundGrad.addColorStop(0.5, "#e2e8f0");
+  groundGrad.addColorStop(1, "#cbd5e1");
+  ctx.fillStyle = groundGrad;
+  roundRect(0, 0, WORLD_W, WORLD_H, 28); ctx.fill();
+
+  // Soft snow drifts
+  ctx.fillStyle = "rgba(255,255,255,0.65)";
+  [[420, 560, 260, 90], [960, 620, 310, 105], [1480, 620, 250, 90], [980, 1140, 340, 95]].forEach(([sx, sy, rx, ry]) => {
+    ctx.beginPath(); ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // 2. Warm Cobblestone Village Roads connecting all 5 Discord Zones
+  ctx.fillStyle = "#b08968";
+  roundRect(220, 585, 1460, 62, 24); ctx.fill(); // Main East-West Ave
+  roundRect(380, 350, 58, 430, 20); ctx.fill();  // West Road (Workshop <-> Porch)
+  roundRect(905, 510, 62, 330, 20); ctx.fill();  // Center Road (Cocoa <-> Shrine)
+  roundRect(1380, 510, 62, 410, 20); ctx.fill(); // East Road (Stage <-> AFK)
+  roundRect(380, 1010, 1160, 52, 20); ctx.fill();// South Lakeside Road
+
+  // Cobblestone highlights
+  ctx.fillStyle = "#ddb892";
+  for (let rx = 250; rx < 1640; rx += 54) {
+    roundRect(rx, 602 + (rx % 3) * 6, 22, 12, 4); ctx.fill();
+  }
+
+  // 3. Frozen Shimmering Crescent Pond (Lời Nguyện Trăng Non)
+  ctx.save();
+  ctx.fillStyle = "#38bdf8";
+  ctx.beginPath(); ctx.ellipse(940, 1135, 220, 72, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#7dd3fc";
+  ctx.beginPath(); ctx.ellipse(935, 1130, 185, 52, 0, 0, Math.PI * 2); ctx.fill();
+  // Shimmering sparkles on ice/water
+  for (let i = 0; i < 6; i++) {
+    const sp = 0.4 + 0.6 * Math.sin(time * 2.5 + i * 1.4);
+    ctx.fillStyle = `rgba(255,255,255,${sp})`;
+    ctx.beginPath(); ctx.arc(810 + i * 52, 1122 + (i % 2) * 18, 3.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // 4. Special Landmarks: Giant Christmas Tree (Cổng Cây Thông) & Campfire
+  drawBigChristmasTree(155, 865, time, lightsOn);
+  drawCampfire(1210, 735, time);
+
+  // 5. All 6 Discord Buildings
+  ZONES.forEach(z => drawBuilding(z, time, lightsOn));
+
+  // 6. Streetlamps
+  lamps.forEach(l => {
+    ctx.fillStyle = "#334155"; ctx.fillRect(l.x - 2, l.y - 34, 4, 34);
+    ctx.fillStyle = "#1e293b"; ctx.fillRect(l.x - 6, l.y - 44, 12, 11);
+    ctx.fillStyle = lightsOn ? "#fef08a" : "#cbd5e1";
+    ctx.fillRect(l.x - 4, l.y - 42, 8, 7);
+  });
+
+  // 7. Depth-sorted Trees, Cat & NPCs
+  const drawables = [
+    ...trees.map(t => ({ y: t.y + 20, fn: () => drawTree(t, time) })),
+    { y: cat.y, fn: () => drawCatCompanion(time) },
+    ...MEMBERS.map(m => ({ y: m.y, fn: () => drawNPC(m, time) }))
+  ];
+  drawables.sort((a, b) => a.y - b.y);
+  drawables.forEach(d => d.fn());
+
+  // 8. Real-Time Day / Sunset / Night Lighting Overlay
+  if (phase === "sunset") {
+    ctx.fillStyle = "rgba(194, 65, 12, 0.24)";
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  } else if (phase === "night") {
+    ctx.fillStyle = "rgba(7, 13, 42, 0.52)";
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  }
+
+  // 9. Warm Volumetric Lantern & Window Glows (above night overlay!)
+  if (lightsOn) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    lamps.forEach(l => {
+      const g = ctx.createRadialGradient(l.x, l.y - 38, 4, l.x, l.y - 38, 86);
+      g.addColorStop(0, "rgba(254, 240, 138, 0.52)");
+      g.addColorStop(1, "rgba(254, 240, 138, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(l.x, l.y - 38, 86, 0, Math.PI * 2); ctx.fill();
+    });
+    // Campfire warm night light
+    const fg = ctx.createRadialGradient(1210, 735, 8, 1210, 735, 135);
+    fg.addColorStop(0, "rgba(251, 146, 60, 0.45)");
+    fg.addColorStop(1, "rgba(251, 146, 60, 0)");
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(1210, 735, 135, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // 10. Animated Snowfall
+  if (snowLevel > 0) {
+    const count = snowLevel === 1 ? 105 : flakes.length;
+    const speedMult = snowLevel === 1 ? 1 : 2.1;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    for (let i = 0; i < count; i++) {
+      const f = flakes[i];
+      f.y += f.vy * speedMult * dt;
+      f.x += (f.vx + Math.sin(time + f.phase) * 18) * speedMult * dt;
+      if (f.y > WORLD_H) { f.y = -10; f.x = Math.random() * WORLD_W; }
+      if (f.x < 0) f.x = WORLD_W;
+      if (f.x > WORLD_W) f.x = 0;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  ctx.restore();
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

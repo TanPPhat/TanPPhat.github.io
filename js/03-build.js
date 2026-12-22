@@ -1,0 +1,222 @@
+'use strict';
+// =========================================================
+// 4b. SCULPTING TOOLS: rounded shapes merged into one coloured mesh (people, animals, props, trees)
+// =========================================================
+const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
+const roundCache = {};
+function roundBox(w, h, d, r) {
+  const key = [w, h, d, r].join(); if (roundCache[key]) return roundCache[key]; r = Math.min(r, w / 2, h / 2, d / 2);
+  const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3), p = g.attributes.position, n = g.attributes.normal, half = [w / 2, h / 2, d / 2];
+  const map = (u, H) => { const i = Math.round((u + 0.5) * 3), t = [-H, -H + r, H - r, H]; return t[i]; };
+  for (let i = 0; i < p.count; i++) {
+    const v = [map(p.getX(i), half[0]), map(p.getY(i), half[1]), map(p.getZ(i), half[2])], c = v.map((q, k) => clamp(q, -half[k] + r, half[k] - r)); let e = v.map((q, k) => q - c[k]); const l = Math.hypot(...e) || 1; e = e.map(q => q / l);
+    p.setXYZ(i, c[0] + e[0] * r, c[1] + e[1] * r, c[2] + e[2] * r); n.setXYZ(i, e[0], e[1], e[2]);
+  }
+  return (roundCache[key] = g);
+}
+const unitBall = new THREE.SphereGeometry(1, 14, 10), cyl = (a, b, h, s = 14) => new THREE.CylinderGeometry(a, b, h, s), cone = (r, h, s = 14) => new THREE.ConeGeometry(r, h, s);
+const tM = new THREE.Matrix4(), tN = new THREE.Matrix3(), tQ = new THREE.Quaternion(), tE = new THREE.Euler(), tV = new THREE.Vector3(), tS = new THREE.Vector3();
+class Sculpt { // collects coloured shapes, returns one mesh
+  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.b = []; }
+  add(g, hex, x, y, z, o = {}) {
+    tM.compose(tV.set(x, y, z), tQ.setFromEuler(tE.set(o.rx || 0, o.ry || 0, o.rz || 0)), tS.set(o.sx || 1, o.sy || 1, o.sz || 1)); tN.getNormalMatrix(tM); const b = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal, c = lin(hex);
+    for (let i = 0; i < P.count; i++) { tV.fromBufferAttribute(P, i).applyMatrix4(tM); this.p.push(tV.x, tV.y, tV.z); tV.fromBufferAttribute(N, i).applyMatrix3(tN).normalize(); this.n.push(tV.x, tV.y, tV.z); this.c.push(c.r, c.g, c.b); }
+    const I = g.index.array; for (let i = 0; i < I.length; i++) this.i.push(I[i] + b); return this;
+  }
+  box(w, h, d, hex, x, y, z, r = 0.05, o) {
+    if (!o) { // same flicker guard as for buildings: a part that would share a plane with an earlier part grows by a few millimetres
+      const D = [w, h, d], C = [x, y, z], g = [0, 0, 0]; for (const b of this.b) for (let a = 0; a < 3; a++) { if (g[a] || b.hex === hex) continue; const u = (a + 1) % 3, v = (a + 2) % 3; if (Math.abs(b.C[u] - C[u]) >= (b.D[u] + D[u]) / 2 || Math.abs(b.C[v] - C[v]) >= (b.D[v] + D[v]) / 2) continue; for (const s of [1, -1]) if (Math.abs(b.C[a] + s * b.D[a] / 2 - C[a] - s * D[a] / 2) < 0.004) g[a] = 0.012; }
+      w += g[0]; h += g[1]; d += g[2]; this.b.push({ D: [w, h, d], C, hex });
+    }
+    return this.add(roundBox(w, h, d, r), hex, x, y, z, o);
+  }
+  ball(rx, ry, rz, hex, x, y, z, o) { return this.add(unitBall, hex, x, y, z, { ...o, sx: rx, sy: ry, sz: rz }); }
+  geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); return g; }
+  mesh(parent) { const m = new THREE.Mesh(this.geo(), skinMat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
+}
+const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return c.getHex(); };
+
+
+// =========================================================
+// 5. ROADS, LAMPS, TREES, SEATS, BUILDINGS
+// =========================================================
+const animated = [], DOORS = [], ROOFS = [], PERCHES = []; // perches: where birds may land
+
+function road(x1, z1, x2, z2) {
+  const a = Math.round(x1 / 3), b = Math.round(z1 / 3), c = Math.round(x2 / 3), d = Math.round(z2 / 3);
+  for (let x = Math.min(a, c); x <= Math.max(a, c); x++) for (let z = Math.min(b, d); z <= Math.max(b, d); z++) if (Math.hypot(x * 3 - PLAZA.x, z * 3 - PLAZA.z) > PLAZA.r - 1.2) roadSet.add(x + ',' + z);
+}
+road(0, 15, 0, 60);         // plaza -> gate -> village entrance
+road(-12, 9, -24, 9);       // plaza -> café avenue
+road(-24, -12, -24, 48);    // west avenue
+road(-48, -12, -3, -12);    // library - vinyl - arcade - plaza north
+road(-24, -15, -24, -15);   // vinyl doorstep
+road(-15, -15, -15, -15);   // arcade doorstep
+road(-24, 48, -42, 48);     // AFK cabin
+road(-3, -12, -3, -36);     // factory
+road(15, -12, 15, -12);     // village hall doorstep
+road(-3, -27, 9, -27);      // to the mountain
+road(9, -27, 9, -51);
+road(-3, 45, -3, 45);       // grandparents' house
+road(-54, -27, -3, -27);    // forest road
+road(-54, -27, -54, -42);   // shrine gate
+road(9, -9, 39, -9);        // ski base
+road(39, -9, 39, -15);
+road(12, 15, 24, 15);       // lake shore
+road(24, 15, 24, 45);
+
+const lampSites = [], curbs = [];
+{
+  const g = new THREE.Group(); scene.add(g);
+  for (const key of roadSet) {
+    const [gx, gz] = key.split(',').map(Number), x = gx * 3, z = gz * 3;
+    const has = (i, k) => roadSet.has((gx + i) + ',' + (gz + k)) || onPlaza(x + i * 2.2, z + k * 2.2);
+    const n = has(0, -1), s = has(0, 1), e = has(1, 0), w = has(-1, 0);
+    addBox(g, 3, 0.1, 3, ((gx + gz) & 1) ? 0x8593ab : 0x8d9bb3, x, 0.04, z, { tex: 'brick', uv: 3, cast: false });
+    if (!n) curbs.push([x, z, 0, -1]); if (!s) curbs.push([x, z, 0, 1]); if (!w) curbs.push([x, z, -1, 0]); if (!e) curbs.push([x, z, 1, 0]);
+    // lamps alternate sides instead of standing in pairs
+    if (n && s && !e && !w && ((gz % 4) + 4) % 4 === 1) lampSites.push([x + (((gz >> 2) & 1) ? 2.15 : -2.15), z]);
+    if (e && w && !n && !s && ((gx % 4) + 4) % 4 === 1) lampSites.push([x, z + (((gx >> 2) & 1) ? 2.15 : -2.15)]);
+  }
+}
+
+// called once every patio, doorstep and floor exists: no kerb where the paving simply carries on, and the village entrance stays open
+function buildCurbs() {
+  const g = new THREE.Group(); scene.add(g); const paved = (x, z) => PLATFORMS.some(p => Math.abs(x - p.cx) < p.hw && Math.abs(z - p.cz) < p.hd);
+  for (const [x, z, i, k] of curbs) { if (z > 59 && k > 0) continue; if ([1.7, 2.5, 3.2].some(r => paved(x + i * r, z + k * r))) continue; addBox(g, i ? 0.22 : 3, 0.17, i ? 3 : 0.22, 0xc3cfe0, x + i * 1.405, 0.08, z + k * 1.405, { cast: false }); }
+}
+
+function buildLamp(x, z) {
+  const g = new THREE.Group(); g.position.set(x, terrainY(x, z), z); scene.add(g);
+  addCyl(g, 0.2, 0.26, 0.3, 10, 0x27324a, 0, 0.15, 0); addCyl(g, 0.075, 0.11, 3.7, 10, 0x27324a, 0, 2, 0);
+  addCyl(g, 0.24, 0.17, 0.6, 6, 0xffe9b8, 0, 4.1, 0, { emissive: 0xffc765, emissiveIntensity: 1.9, cast: false });
+  addCyl(g, 0.05, 0.36, 0.26, 6, 0x1c2538, 0, 4.52, 0); addCyl(g, 0.03, 0.27, 0.1, 6, 0xf3f7fd, 0, 4.66, 0);
+  addCyl(g, 0.21, 0.24, 0.06, 6, 0x1c2538, 0, 3.78, 0);
+  addHalo(g, 0, 4.1, 0, 2.5, warmGlow, 0.55);
+  solidCircle(x, z, 0.26, 'lamp'); PERCHES.push([x, g.position.y + 4.74, z]); lightSpot(x, g.position.y + 3.9, z, 0xffbd6b, 1.5, 15).street = true;
+}
+
+// Forest trees are only listed here; plantForest() draws them in batches, one draw call per kind and area
+const PINES = [], pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+function buildPine(x, z, s = 1, solid = true) { PINES.push({ x, z, s, y: terrainY(x, z), v: Math.abs(Math.round(x * 7.3 + z * 3.1)) % 3 }); if (solid) solidCircle(x, z, 1.7 * s, 'pine'); } // the lowest branches, not just the trunk
+function plantForest() {
+  const SEG = COARSE ? 10 : 14, kinds = [0, 1, 2].map(v => {
+    const S = new Sculpt(), rr = fixedRandom(70 + v * 13), greens = [[0x1b5535, 0x205f3c, 0x276d46, 0x2e7a50, 0x36885b], [0x1a4f3a, 0x1f5a43, 0x26694e, 0x2d775a, 0x348566], [0x24583a, 0x2a6540, 0x317449, 0x398352, 0x42915c]][v]; S.add(new THREE.CylinderGeometry(0.2, 0.34, 1.5, 7), 0x5b3b25, 0, 0.7, 0);
+    [[1.75, 1.75, 1.75], [1.48, 1.65, 2.6], [1.18, 1.5, 3.4], [0.88, 1.35, 4.15], [0.56, 1.2, 4.85]].forEach(([rad, h, y], i) => { // each tier has drooping, uneven branches with snow lying on top
+      const tier = (R, H, dip, hex, yy) => { const g = new THREE.ConeGeometry(R, H, SEG, 1, true), P = g.attributes.position; for (let k = 0; k < P.count; k++) if (P.getY(k) < 0) { const o = k % 2 ? 1.06 : 0.84, j = 1 + (((k * 7 + i * 5 + v) % 5) - 2) * 0.03; P.setX(k, P.getX(k) * o * j); P.setZ(k, P.getZ(k) * o * j); P.setY(k, P.getY(k) - (k % 2 ? dip : 0)); } S.add(g, hex, 0, yy, 0, { ry: i * 0.7 + v }); };
+      tier(rad, h, 0.16, greens[i], y); tier(rad * 0.7, h * 0.62, 0.1, 0xf2f7fd, y + h * 0.235);
+    }); return S.geo();
+  });
+  const groups = new Map(); for (const p of PINES) { const k = Math.floor(p.x / 130) + ',' + Math.floor(p.z / 130) + ',' + p.v; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), U = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  for (const list of groups.values()) {
+    const base = kinds[list[0].v], g = new THREE.BufferGeometry(); for (const n in base.attributes) g.setAttribute(n, base.attributes[n]); g.setIndex(base.index); // shared buffers, own bounds
+    const m = new THREE.InstancedMesh(g, pineMat, list.length), box = new THREE.Box3(); list.forEach((p, i) => { M.compose(new THREE.Vector3(p.x, p.y - 0.05, p.z), Q.setFromAxisAngle(U, p.x * 1.7 + p.z), new THREE.Vector3(p.s, p.s * (0.94 + (i % 4) * 0.05), p.s)); m.setMatrixAt(i, M); m.setColorAt(i, col.setScalar(0.88 + ((i * 37) % 10) * 0.02)); box.expandByPoint(new THREE.Vector3(p.x - 2.4 * p.s, p.y, p.z - 2.4 * p.s)); box.expandByPoint(new THREE.Vector3(p.x + 2.4 * p.s, p.y + 6.2 * p.s, p.z + 2.4 * p.s)); });
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.noBake = true; m.raycast = NO_HIT; scene.add(m);
+  }
+}
+
+// Seats: the actor walks to an approach point beside the seat, then lowers onto it.
+function addSeat(tag, x, z, fx, fz, o = {}) {
+  const seat = { tag, x, z, fx, fz, yaw: Math.atan2(fx - x, fz - z), by: null, table: o.table || null, h: o.h || 0, ap: null }; SEATS.push(seat); return seat;
+}
+function buildBench(x, z, fx, fz, tag) {
+  const g = new THREE.Group(), yaw = Math.atan2(fx - x, fz - z); g.position.set(x, groundY(x, z), z); g.rotation.y = yaw; scene.add(g);
+  addBox(g, 2.6, 0.1, 0.3, 0xa4672f, 0, 0.56, 0.17, { tex: 'wood' }); addBox(g, 2.6, 0.1, 0.3, 0x9a5f2b, 0, 0.56, -0.17, { tex: 'wood' });
+  addBox(g, 2.6, 0.2, 0.08, 0xa4672f, 0, 0.88, -0.4, { rx: -0.12, tex: 'wood' }); addBox(g, 2.6, 0.2, 0.08, 0x9a5f2b, 0, 1.14, -0.43, { rx: -0.12, tex: 'wood' });
+  [-1.08, 1.08].forEach(px => { addBox(g, 0.12, 0.54, 0.6, 0x2c3650, px, 0.27, 0); addBox(g, 0.1, 0.72, 0.08, 0x2c3650, px, 0.9, -0.38, { rx: -0.12 }); });
+  const side = Math.abs(Math.sin(yaw)) > 0.7; solidBox(x, z, side ? 0.86 : 2.6, side ? 2.6 : 0.86, 'bench');
+  const sx = Math.cos(yaw), sz = -Math.sin(yaw), dx = Math.sin(yaw), dz = Math.cos(yaw), out = [];
+  [-0.62, 0.62].forEach(k => { const px = x + sx * k, pz = z + sz * k; out.push(addSeat(tag, px + dx * 0.04, pz + dz * 0.04, px + dx * 4, pz + dz * 4)); });
+  clickable(g, { seats: out }); return out;
+}
+function buildChair(x, z, fx, fz, tag, table) {
+  const g = new THREE.Group(); g.position.set(x, groundY(x, z), z); g.rotation.y = Math.atan2(fx - x, fz - z); scene.add(g);
+  addBox(g, 0.7, 0.09, 0.68, 0xb77a3c, 0, 0.54, 0, { tex: 'wood' }); addBox(g, 0.7, 0.2, 0.07, 0xa86b30, 0, 1.12, -0.33); addBox(g, 0.7, 0.14, 0.07, 0xa86b30, 0, 0.84, -0.33);
+  [-0.3, 0.3].forEach(k => { addBox(g, 0.08, 0.54, 0.08, 0x6b3f1c, k, 0.27, 0.28); addBox(g, 0.08, 1.2, 0.08, 0x6b3f1c, k, 0.6, -0.32); });
+  solidCircle(x, z, 0.4, 'chair'); const s = addSeat(tag, x, z, fx, fz, { table }); clickable(g, { seats: [s] }); return s;
+}
+function buildStool(x, z, fx, fz, tag) {
+  const g = new THREE.Group(); g.position.set(x, groundY(x, z), z); scene.add(g);
+  addCyl(g, 0.34, 0.3, 0.5, 14, 0xb77a3c, 0, 0.28, 0); addCyl(g, 0.35, 0.35, 0.06, 14, 0xd9b27a, 0, 0.55, 0);
+  solidCircle(x, z, 0.36, 'stool'); const s = addSeat(tag, x, z, fx, fz); clickable(g, { seats: [s] }); return s;
+}
+
+// local (lx,lz) -> world for a building whose front faces S/E/N/W
+const FACING = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 };
+function toWorld(cx, cz, lx, lz, f) {
+  return f === 'E' ? { x: cx + lz, z: cz - lx } : f === 'W' ? { x: cx - lz, z: cz + lx } : f === 'N' ? { x: cx - lx, z: cz - lz } : { x: cx + lx, z: cz + lz };
+}
+
+function buildHouse(o) {
+  const { cx, cz, w, h, d, wall, doorW, doorH, roof, f, tex = 'wood' } = o, t = 0.32, g = new THREE.Group(), base = terrainY(cx, cz);
+  g.position.set(cx, base, cz); g.rotation.y = FACING[f]; scene.add(g);
+  const at = (lx, lz) => toWorld(cx, cz, lx, lz, f), side = f === 'E' || f === 'W';
+  const solid = (lx, lz, sw, sd, tag) => { const p = at(lx, lz); solidBox(p.x, p.z, side ? sd : sw, side ? sw : sd, tag); };
+  const floor = addBox(g, w, 0.16, d, 0xa9682f, 0, 0.09, 0, { tex: 'wood', cast: false }); floor.raycast = NO_HIT;
+  addPlatform(cx, cz, side ? d : w, side ? w : d, base + 0.17);
+  const trim = o.trim || 0xe9dcc4, sill = 0.95, win = Math.min(2.3, h - 1.55), top = h - sill - win, W = (sw, sh, sd, x, y, z) => addBox(g, sw, sh, sd, wall, x, y, z, { tex, uv: tex === 'stone' ? 3 : 2 });
+  W(w, h, t, 0, h / 2, -d / 2 + t / 2); solid(0, -d / 2 + t / 2, w, t + 0.1, 'wall');
+  [-1, 1].forEach(s => {
+    const x = s * (w / 2 - t / 2); W(t, sill, d, x, sill / 2, 0); W(t, top, d, x, h - top / 2, 0); W(t, win, 0.9, x, sill + win / 2, -d / 2 + 0.45); W(t, win, 0.9, x, sill + win / 2, d / 2 - 0.45);
+    addGlass(g, 0.06, win, d - 1.8, x, sill + win / 2, 0);
+    const n = Math.max(1, Math.round((d - 1.8) / 2)); for (let i = 1; i < n; i++) addBox(g, 0.12, win, 0.09, trim, x, sill + win / 2, -d / 2 + 0.9 + (d - 1.8) * i / n);
+    addBox(g, 0.12, 0.09, d - 1.8, trim, x, sill + win * 0.62, 0); addBox(g, t + 0.16, 0.1, d - 1.6, trim, x, sill, 0);
+    solid(x, 0, t + 0.1, d, 'wall');
+  });
+  const fz = d / 2 - t / 2, seg = (w - doorW) / 2;
+  [-1, 1].forEach(s => {
+    const x = s * (doorW / 2 + seg / 2); W(seg, sill, t, x, sill / 2, fz); W(seg, top, t, x, h - top / 2, fz);
+    W(0.4, win, t, s * (doorW / 2 + 0.2), sill + win / 2, fz); W(0.4, win, t, s * (w / 2 - 0.2), sill + win / 2, fz);
+    addGlass(g, seg - 0.8, win, 0.06, x, sill + win / 2, fz);
+    const n = Math.max(1, Math.round((seg - 0.8) / 1.6)); for (let i = 1; i < n; i++) addBox(g, 0.09, win, 0.12, trim, x - (seg - 0.8) / 2 + (seg - 0.8) * i / n, sill + win / 2, fz);
+    addBox(g, seg - 0.8, 0.09, 0.12, trim, x, sill + win * 0.62, fz); addBox(g, seg - 0.6, 0.1, t + 0.16, trim, x, sill, fz);
+    addBox(g, 0.14, doorH, t + 0.1, trim, s * (doorW / 2 + 0.02), doorH / 2, fz); solid(x, fz, seg, t + 0.1, 'wall');
+  });
+  W(doorW, h - doorH, t, 0, doorH + (h - doorH) / 2, fz); addBox(g, doorW + 0.3, 0.14, t + 0.1, trim, 0, doorH, fz);
+  addBox(g, doorW + 0.8, 0.12, 1.3, 0x9aa7bc, 0, 0.06, d / 2 + 0.65, { tex: 'stone', uv: 3, cast: false });
+  const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.1, 8, 20), mat(0x1f6b3f)); wreath.position.set(0, doorH + 0.42, d / 2 + 0.06); g.add(wreath); addBall(g, 0.09, 0xd92d2d, 0, doorH + 0.1, d / 2 + 0.12);
+
+  const roofG = new THREE.Group(); roofG.userData.dyn = true; g.add(roofG); // lifts away when the camera follows someone inside
+  const rise = o.gable ? d * 0.3 : 0.6;
+  if (o.gable) { // two slopes under a thick quilt of snow, with timber gables
+    const run = d / 2 + 0.75, L = Math.hypot(run, rise + 0.75 * rise / (d / 2)), a = Math.atan2(rise, d / 2);
+    [1, -1].forEach(s => { addBox(roofG, w + 1.2, 0.2, L, roof, 0, h + rise / 2 - 0.02, s * run / 2, { rx: s * a, tex: 'wood' }); addBox(roofG, w + 1.32, 0.26, L + 0.12, 0xf3f7fd, 0, h + rise / 2 + 0.21, s * (run / 2 + 0.03), { rx: s * a }); });
+    addBox(roofG, w + 1.34, 0.24, 0.6, 0xf3f7fd, 0, h + rise + 0.27, 0);
+    const sh = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, rise)]); [1, -1].forEach(s => { const e = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: false }), mat(wall)); e.rotation.y = Math.PI / 2; e.position.set(s * (w / 2 - 0.14) - 0.1, h, 0); e.castShadow = e.receiveShadow = true; roofG.add(e); addCyl(roofG, 0.42, 0.42, 0.06, 18, o.trim || 0xe9dcc4, s * (w / 2 + 0.02), h + rise * 0.42, 0, { rz: Math.PI / 2 }); addCyl(roofG, 0.32, 0.32, 0.08, 18, 0xffd98a, s * (w / 2 + 0.03), h + rise * 0.42, 0, { rz: Math.PI / 2, emissive: 0xffa84a, emissiveIntensity: 0.9 }); });
+  } else { addBox(roofG, w + 0.9, 0.34, d + 0.9, roof, 0, h + 0.17, 0); addBox(roofG, w + 0.7, 0.26, d + 0.7, 0xf3f7fd, 0, h + 0.46, 0); }
+  addCyl(roofG, 0.02, 0.02, 0.8, 6, 0x333333, 0, h - 0.4, 0, { cast: false }); addBall(roofG, 0.26, 0xfff0c8, 0, h - 0.85, 0, { emissive: 0xffd27a, emissiveIntensity: 2.2, cast: false });
+  const bulbs = [0xff5a4f, 0xffc94d, 0x4fc3ff, 0x6fe08a], nb = Math.round(w / 0.75);
+  for (let i = 0; i <= nb; i++) addBall(g, 0.09, bulbs[i % 4], -w / 2 + w * i / nb, h - 0.08 - Math.abs(Math.sin(i / nb * Math.PI * 4)) * 0.16, d / 2 + 0.47, { emissive: bulbs[i % 4], emissiveIntensity: 1.5, seg: 8, cast: false });
+  lightSpot(cx, base + h - 1, cz, o.lamp || 0xffc27a, 2.4, Math.max(w, d) * 1.6);
+
+  const doorG = new THREE.Group(); doorG.userData.dyn = true; g.add(doorG); const leaf = [];
+  [-1, 1].forEach(s => {
+    const pv = new THREE.Group(); pv.position.set(s * doorW / 2, 0.17, fz); const lw = doorW / 2 - 0.05, x = -s * lw / 2;
+    addBox(pv, lw, 0.9, 0.09, o.door || 0x6b3d1d, x, 0.45, 0, { tex: 'wood' }); addBox(pv, lw, 0.16, 0.09, o.door || 0x6b3d1d, x, doorH - 0.3, 0);
+    addBox(pv, 0.12, doorH - 0.24, 0.09, o.door || 0x6b3d1d, -s * 0.06, (doorH - 0.24) / 2, 0); addBox(pv, 0.12, doorH - 0.24, 0.09, o.door || 0x6b3d1d, -s * (lw - 0.06), (doorH - 0.24) / 2, 0);
+    addGlass(pv, lw - 0.24, doorH - 1.3, 0.05, x, 0.9 + (doorH - 1.3) / 2, 0); addBall(pv, 0.055, 0xe8c25a, -s * (lw - 0.08), 1.05, 0.09, { metalness: 0.8, roughness: 0.3 });
+    doorG.add(pv); leaf.push(pv);
+  });
+  const th = at(0, d / 2 - 0.2); DOORS.push({ L: leaf[0], R: leaf[1], x: th.x, z: th.z, open: 0 });
+  ROOFS.push({ g: roofG, x0: cx - (side ? d : w) / 2, x1: cx + (side ? d : w) / 2, z0: cz - (side ? w : d) / 2, z1: cz + (side ? w : d) / 2, k: 1, mats: null, top: base + h + rise });
+  return { g, roof: roofG, at, solid, base, rise };
+}
+
+// Chimney with drifting smoke
+function buildChimney(house, x, z, h0, tall = 2.4) {
+  addBox(house.roof, 0.95, tall, 0.95, 0x9a5140, x, h0 + tall / 2, z, { tex: 'brick', uv: 1.6 }); addBox(house.roof, 1.15, 0.18, 1.15, 0xf3f7fd, x, h0 + tall + 0.06, z);
+  const puffs = []; for (let i = 0; i < 5; i++) { const p = addHalo(house.roof, x, h0 + tall, z, 1.4, dotTex, 0.2); p.material.blending = THREE.NormalBlending; puffs.push({ p, ph: i * 0.66, x, z }); } animated.push({ type: 'steam', puffs, y: h0 + tall + 0.1 });
+}
+// Decorated fir for indoors
+function buildXmasTree(parent, x, y, z, s) {
+  const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); addCyl(g, 0.12 * s, 0.16 * s, 0.5 * s, 8, 0x5b3b25, 0, 0.25 * s, 0); const cols = [0xe5383b, 0xffc94d, 0x3fa9f5, 0xf472b6];
+  [[0.95, 1.0, 0.85], [0.74, 0.9, 1.4], [0.5, 0.8, 1.9]].forEach(([r, h, yy], i) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r * s, h * s, 14), mat(i % 2 ? 0x23774a : 0x1f6b3f, { flat: true })); c.position.y = yy * s; c.castShadow = true; g.add(c); for (let k = 0; k < 7 - i; k++) { const a = k / (7 - i) * TAU + i, hex = cols[(k + i) % 4]; addBall(g, 0.075 * s, hex, Math.cos(a) * r * 0.86 * s, (yy - h * 0.4) * s, Math.sin(a) * r * 0.86 * s, { emissive: hex, emissiveIntensity: 0.7, seg: 8, cast: false }); } });
+  const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.17 * s, 0), mat(0xffe9a8, { emissive: 0xffbe3d, emissiveIntensity: 1.8 })); st.position.y = 2.42 * s; g.add(st); addHalo(g, 0, 1.5 * s, 0, 3 * s, warmGlow, 0.35); return g;
+}
+// Stone hearth with a live fire; faces local +z of its own group
+function buildHearth(parent, x, y, z, ry) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g); addBox(g, 2.5, 1.5, 0.7, 0x8794ab, 0, 0.75, 0, { tex: 'stone', uv: 2 }); addBox(g, 1.3, 0.95, 0.12, 0x1a1412, 0, 0.55, 0.31); addBox(g, 2.8, 0.14, 0.9, 0xa4672f, 0, 1.57, 0.05, { tex: 'wood' }); addBox(g, 1.7, 1.7, 0.6, 0x8794ab, 0, 2.45, -0.04, { tex: 'stone', uv: 2 });
+  [0.35, -0.3].forEach((r, i) => addCyl(g, 0.09, 0.1, 1.0, 8, 0x5b3417, 0, 0.18 + i * 0.12, 0.42, { rz: Math.PI / 2, ry: r })); const fl = new THREE.Group(); fl.userData.dyn = fl.userData.loose = true; fl.position.set(0, 0.12, 0.44); g.add(fl); const cone1 = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 8), mat(0xff7a1f, { emissive: 0xff6a12, emissiveIntensity: 1.9 })), cone2 = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.5, 8), mat(0xffd873, { emissive: 0xffc23d, emissiveIntensity: 2.2 })); cone1.position.y = 0.42; cone2.position.y = 0.34; fl.add(cone1, cone2);
+  const halo = addHalo(g, 0, 0.6, 0.6, 2.2, fireGlow, 0.6); animated.push({ type: 'hearth', f1: cone1, f2: cone2, halo }); [-0.8, 0, 0.8].forEach((k, i) => { addBox(g, 0.2, 0.42, 0.1, [0xd92d2d, 0x2f8a56, 0xd92d2d][i], k, 1.28, 0.44); addBox(g, 0.24, 0.1, 0.12, 0xf6f8fc, k, 1.47, 0.44); addBox(g, 0.28, 0.12, 0.12, [0xd92d2d, 0x2f8a56, 0xd92d2d][i], k + 0.06, 1.08, 0.45); }); return g;
+}

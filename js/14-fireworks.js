@@ -35,16 +35,13 @@ const BURST = {
 };
 const FW = {}; for (const k in FWC) FW[k] = lin(FWC[k]);
 const fwQueue = []; // things that happen later: flashes and bangs
-function launch(x, z, h, type, c, c2, k = 1, at = time) {
-  const y0 = terrainY(x, z) + 0.5, T = 1.25 + h * 0.011, dx = between(-3, 3), n = dust(46); for (let i = 0; i < n; i++) { const u = i / n, e = 1 - (1 - u) * (1 - u); spark(x + dx * u, y0 + (h - y0) * e, z, between(-0.35, 0.35), -1.2, between(-0.35, 0.35), FW.gold, at + u * T, between(0.35, 0.75), 0.7 * (1 - u * 0.4), 1.5, 1, 0, 0, 0.8); }
+function launch(x, z, h, type, c, c2, k = 1, at = time, dx = between(-3, 3)) {
+  const y0 = terrainY(x, z) + 0.5, T = 1.25 + h * 0.011, n = dust(46); for (let i = 0; i < n; i++) { const u = i / n, e = 1 - (1 - u) * (1 - u); spark(x + dx * u, y0 + (h - y0) * e, z, between(-0.35, 0.35), -1.2, between(-0.35, 0.35), FW.gold, at + u * T, between(0.35, 0.75), 0.7 * (1 - u * 0.4), 1.5, 1, 0, 0, 0.8); }
   BURST[type](x + dx, h, z, at + T, c, c2, k); fwQueue.push({ t: at + T, c: type === 'willow' ? FW.gold : c, k, d: Math.hypot(x + dx - cam.at.x, h, z - cam.at.z) }); fwPts.visible = true;
 }
 function bang(k, delay) { // a soft, distant boom, only when the visitor has turned sound on
-  if (!playing || !audio || audio.state !== 'running') return; const s = audio.currentTime + delay, len = 1.3, b = bang.buf || (bang.buf = (() => { const q = audio.createBuffer(1, audio.sampleRate * len, audio.sampleRate), d = q.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 7); return q; })()), n = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); n.buffer = b; f.type = 'lowpass'; f.frequency.setValueAtTime(900, s); f.frequency.exponentialRampToValueAtTime(90, s + 0.6); g.gain.value = 0.16 * k; n.connect(f); f.connect(g); g.connect(audio.destination); n.start(s);
+  if (!soundReady()) return; const audio = music.ctx, s = audio.currentTime + delay, len = 1.3, b = bang.buf || (bang.buf = (() => { const q = audio.createBuffer(1, audio.sampleRate * len, audio.sampleRate), d = q.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 7); return q; })()), n = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); n.buffer = b; f.type = 'lowpass'; f.frequency.setValueAtTime(900, s); f.frequency.exponentialRampToValueAtTime(90, s + 0.6); g.gain.value = 0.2 * k; n.connect(f); f.connect(g); g.connect(music.fx); n.start(s);
 }
-// "We Wish You a Merry Christmas" on bells (traditional tune)
-const CAROL = [[392, 1], [523.25, 1], [523.25, 0.5], [587.33, 0.5], [523.25, 0.5], [493.88, 0.5], [440, 1], [440, 1], [440, 1], [587.33, 1], [587.33, 0.5], [659.25, 0.5], [587.33, 0.5], [523.25, 0.5], [493.88, 1], [392, 1], [392, 1], [659.25, 1], [659.25, 0.5], [698.46, 0.5], [659.25, 0.5], [587.33, 0.5], [523.25, 1], [440, 1], [392, 0.5], [392, 0.5], [440, 1], [587.33, 1], [493.88, 1], [523.25, 2]];
-
 // ---- Santa's sleigh
 const SLEIGH = (() => {
   const g = new THREE.Group(); g.userData.dyn = true; g.visible = false; g.scale.setScalar(1.7); g.rotation.order = 'YXZ'; scene.add(g); const S = new Sculpt(), R = 0xb3202a, G = 0xf0c04a;
@@ -64,14 +61,16 @@ function updateSleigh(dt, t) {
 }
 
 // ---- the running order
-const show12 = { on: false, t: 0, list: [], end: 0, played: '', rang: false }, TYPES = ['ball', 'ball', 'ring', 'willow', 'crackle'], PAIRS = [['red', 'gold'], ['green', 'white'], ['gold', 'red'], ['ice', 'white'], ['pink', 'gold'], ['violet', 'ice'], ['white', 'red']];
-function startShow(big) {
-  const L = show12.list = [], add = (t, x, z, h, type, p, k) => L.push({ t, x, z, h, type, p, k }), any = (t, k = 1) => add(t, between(-46, 44), between(-66, -46), between(40, 62), pick(TYPES), pick(PAIRS), between(0.85, 1.15) * k); let t = 0;
+const seeded = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, hash = s => { let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h; };
+const show12 = { on: false, t: 0, list: [], end: 0, played: '', rang: false, key: '' }, TYPES = ['ball', 'ball', 'ring', 'willow', 'crackle'], PAIRS = [['red', 'gold'], ['green', 'white'], ['gold', 'red'], ['ice', 'white'], ['pink', 'gold'], ['violet', 'ice'], ['white', 'red']];
+// key: everybody watching the same show gets the same rockets in the same order. from: seconds already gone, for somebody who joins late
+function startShow(big, key = String(villageNow().getFullYear()), from = 0) {
+  const R = seeded(hash((big ? 'big' : 'small') + key)), between = (a, b) => a + R() * (b - a), pick = a => a[Math.floor(R() * a.length)], L = show12.list = [], add = (t, x, z, h, type, p, k) => L.push({ t, x, z, h, type, p, k, dx: between(-3, 3) }), any = (t, k = 1) => add(t, between(-46, 44), between(-66, -46), between(40, 62), pick(TYPES), pick(PAIRS), between(0.85, 1.15) * k); let t = 0;
   if (big) {
     [-30, -10, 12, 32].forEach((x, i) => add(0.05 + i * 0.12, x, -50, 46 + (i % 2) * 8, 'ball', PAIRS[i % 3], 1.15)); add(2.2, 0, -56, 58, 'willow', PAIRS[2], 1.35); add(5.6, -24, -52, 50, 'tree', PAIRS[1], 1.25); add(6.0, 26, -52, 50, 'star', PAIRS[2], 1.05); for (t = 9; t < 20; t += between(0.6, 1.1)) any(t); add(21, 2, -52, 54, 'heart', PAIRS[0], 1.45); for (t = 24; t < 40; t += between(0.55, 1.0)) any(t); add(41, -26, -52, 52, 'heart', PAIRS[0], 1.05); add(41.3, 28, -52, 52, 'tree', PAIRS[1], 1.15); for (t = 45; t < 60; t += between(0.45, 0.85)) any(t); for (t = 61; t < 69; t += 0.24) any(t, 1.1); for (let i = 0; i < 7; i++) add(70 + i * 0.1, -42 + i * 14, -54, 58, 'willow', PAIRS[2], 1.3);
     show12.end = 77; show12.fly = 9;
   } else { for (t = 0; t < 34; t += between(0.9, 1.9)) any(t); add(12, 0, -54, 52, pick(['heart', 'tree', 'star']), PAIRS[0], 1.2); for (t = 35; t < 40; t += 0.4) any(t); show12.end = 46; show12.fly = 15; }
-  L.sort((a, b) => a.t - b.t); show12.on = true; show12.t = 0; show12.big = big; fest.show = true; fest.cheer = big ? 9 : 3; show12.carol = big ? 0 : -1; show12.beat = 4.5; lookUp(3.4);
+  L.sort((a, b) => a.t - b.t); while (L.length && L[0].t < from) L.shift(); if (from > show12.fly) show12.fly = 0; show12.on = true; show12.t = from; show12.big = big; show12.key = key; fest.show = true; fest.cheer = big ? 9 : 3; lookUp(3.4); if (big && from < 20) playSong(new Date(villageNow()).getMonth() === 11 ? 'wish' : 'auld');
 }
 // tilt the camera to the sky, unless the visitor is steering; put it back afterwards
 function lookUp(t) { if (time - (cam.touched === undefined ? -99 : cam.touched) < 6 || cam.indoor) return; if (!show12.back) show12.back = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.wantDist }; cam.wantDist = clamp(cam.wantDist, 16, 34); cam.tween = { yaw: 0.02, pitch: camera.aspect < 0.8 ? -0.42 : -0.3, t }; }
@@ -80,16 +79,16 @@ const countEl = document.getElementById('count'); let countTxt = '', countT = 0;
 function banner(html, secs = 1.2, small = false) { countT = secs; if (html !== countTxt) { countTxt = html; countEl.innerHTML = html; countEl.classList.toggle('small', small); } countEl.classList.add('show'); }
 function updateFest(dt, t) {
   const d = villageNow(), y = d.getFullYear(), noel = (new Date(d.getMonth() === 11 && d.getDate() > 25 ? y + 1 : y, 11, 25) - d) / 1000, ny = (new Date(d.getMonth() === 0 && d.getDate() === 1 ? y : y + 1, 0, 1) - d) / 1000, left = Math.abs(noel) < Math.abs(ny) ? noel : ny, xmas = left === noel, key = (xmas ? 'noel' : 'ny') + y + d.getMonth() + d.getDate() + d.getHours();
-  fest.gather = left < 240 && left > -330 || show12.on && show12.big; fest.cheer = Math.max(0, fest.cheer - dt); const cine = show12.on || left > 0 && left < 12; if (cine !== show12.cine) { show12.cine = cine; document.body.classList.toggle('cinema', cine); }
+  fest.gather = left < 210 && left > -3 || show12.on && show12.big; fest.cheer = Math.max(0, fest.cheer - dt); const cine = show12.on || left > 0 && left < 12; if (cine !== show12.cine) { show12.cine = cine; document.body.classList.toggle('cinema', cine); }
   if (left > 0 && left <= 10.05) { const n = Math.ceil(left - 0.05); if (n > 0) banner(String(n), 1.3); if (n !== show12.n) { show12.n = n; chime(n > 3 ? 330 : 392, 0.05); if (n === 4) lookUp(5); } } else show12.n = 0;
   if (left > 0) { show12.rang = false; if (show12.on && show12.big) { show12.on = false; show12.list.length = 0; fest.show = false; } } // the clock was moved to before midnight: drop the old show so the next midnight gets its own
-  if (left <= 0 && left > -300 && !show12.rang && (!show12.on || !show12.big)) { show12.rang = true; startShow(true); banner(xmas ? 'GIÁNG SINH AN LÀNH!<small>TanPPhat chúc bạn một mùa Noel ấm áp 🎄</small>' : 'CHÚC MỪNG NĂM MỚI ' + (d.getFullYear()) + '!<small>Năm mới bình an nha 🎆</small>', 5.6, true); }
-  if (!show12.on && d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25) && d.getHours() >= 18 && d.getHours() <= 22 && d.getMinutes() === 0 && show12.played !== key) { show12.played = key; startShow(false); }
+  if (left <= 0 && left > -300 && !show12.rang && (!show12.on || !show12.big)) { show12.rang = true; const late = net.guest ? -left : 0; if (late < 76) startShow(true, key.slice(0, xmas ? 8 : 6), late); if (late < 6) banner(xmas ? 'GIÁNG SINH AN LÀNH!<small>TanPPhat chúc bạn một mùa Noel ấm áp 🎄</small>' : 'CHÚC MỪNG NĂM MỚI ' + (d.getFullYear()) + '!<small>Năm mới bình an nha 🎆</small>', 5.6, true); }
+  if (!show12.on && d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25) && d.getHours() >= 18 && d.getHours() <= 22 && d.getMinutes() === 0 && show12.played !== key) { show12.played = key; startShow(false, key); }
   if (show12.back && !show12.on && !(left > 0 && left < 12) && !cam.tween) lookDown();
   if (countT > 0 && (countT -= dt) <= 0) { countEl.classList.remove('show'); countTxt = ''; }
   const S = show12; if (S.on) {
-    S.t += dt; while (S.list.length && S.list[0].t <= S.t) { const e = S.list.shift(); launch(e.x, e.z, e.h, e.type, FW[e.p[0]], FW[e.p[1]], e.k, time); } if (S.fly && S.t > S.fly) { S.fly = 0; flySleigh(); }
-    if (S.carol >= 0 && S.t > S.beat && S.carol < CAROL.length) { const [f, l] = CAROL[S.carol++]; chime(f, 0.045); S.beat += l * 0.46; } if (S.big && S.t > 20 && S.t < 60 && fest.cheer <= 0 && rnd() < dt * 0.06) fest.cheer = 3; if (S.t > S.end) { S.on = false; fest.show = false; lookDown(); }
+    S.t += dt; while (S.list.length && S.list[0].t <= S.t) { const e = S.list.shift(); launch(e.x, e.z, e.h, e.type, FW[e.p[0]], FW[e.p[1]], e.k, time, e.dx); } if (S.fly && S.t > S.fly) { S.fly = 0; flySleigh(); }
+    if (S.big && S.t > 20 && S.t < 60 && fest.cheer <= 0 && rnd() < dt * 0.06) fest.cheer = 3; if (S.t > S.end) { S.on = false; fest.show = false; lookDown(); }
   }
   for (let i = fwQueue.length - 1; i >= 0; i--) if (fwQueue[i].t <= time) { const e = fwQueue[i]; fwQueue.splice(i, 1); weather.flashCol.copy(e.c); weather.flash = Math.min(1.5, weather.flash + 0.8 * e.k); bang(e.k, clamp(e.d / 340, 0.05, 0.5)); }
   updateSleigh(dt, time); fwU.t.value = time; fwU.px.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); if (fwPts.visible && time > fwUntil + 0.5 && SLEIGH.t < 0) fwPts.visible = false;

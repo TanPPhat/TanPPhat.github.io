@@ -113,11 +113,11 @@ const CAFE = { x: -37.5, z: 9 }, TABLES = [], CAFE_SEATS = [];
 const CAFE_LINE = [-39.35, -37.85, -36.35, -34.85].map(x => spot('cafe-line', x, 9.4, -41, 9.4));
 const PICKUPS = [spot('cafe-pickup', -39.35, 7.35, -41, 7.35), spot('cafe-pickup', -39.35, 6.0, -41, 6.0)];
 const BARISTA = { till: spot('barista', -42.4, 9.4, -39, 9.4), brew: [spot('barista', -42.4, 11.4, -44, 11.4), spot('barista', -42.4, 6.4, -44, 6.4)], wipe: spot('barista', -42.4, 8.2, -40, 8.2) };
-const BIN = spot('bin', -26.8, 15.35, -26.8, 16.7), MAILBOX = spot('mailbox', -26.8, 2.55, -26.8, 1.2);
+const BIN = spot('bin', -26.8, 15.35, -26.8, 16.7), BINS = [BIN], MAILBOX = spot('mailbox', -26.8, 2.55, -26.8, 1.2);
 const GLASS_SPOTS = [spot('glass', -29.9, 11.3, -31, 11.3), spot('glass', -29.9, 6.7, -31, 6.7)];
 const SWEEP_CAFE = [spot('sweep', -29.2, 9, -27, 9), spot('sweep', -26.6, 9, -26.6, 7), spot('sweep', -26.6, 7.4, -28, 7), spot('sweep', -26.6, 10.8, -28, 11), spot('sweep', -35.2, 7.6, -36, 7), spot('sweep', -33, 11, -34, 11)];
 {
-  const b = buildHouse({ cx: CAFE.x, cz: CAFE.z, w: 12.6, h: 5, d: 13.4, wall: 0xb3652b, doorW: 3, doorH: 2.9, roof: 0x7a2f22, f: 'E' }), g = b.g;
+  const b = buildHouse({ cx: CAFE.x, cz: CAFE.z, w: 12.6, sign: 5.4, h: 5, d: 13.4, wall: 0xb3652b, doorW: 3, doorH: 2.9, roof: 0x7a2f22, f: 'E' }), g = b.g;
   addBox(g, 8.4, 1.1, 1.2, 0x6e3d1b, 0, 0.72, -3.4, { tex: 'wood' }); addBox(g, 8.7, 0.1, 1.4, 0xe0b071, 0, 1.3, -3.4, { tex: 'wood' }); b.solid(0, -3.4, 8.6, 1.4, 'counter');
   addBox(g, 9.4, 1.0, 0.55, 0x5a3117, 0, 0.67, -6.1, { tex: 'wood' }); addBox(g, 9.4, 0.08, 0.6, 0xe0b071, 0, 1.2, -6.1); b.solid(0, -6.1, 9.6, 0.6, 'back-bar');
   [-2.4, 2.6].forEach(x => { addBox(g, 1.15, 0.8, 0.5, 0xc3ccd9, x, 1.65, -6.1, { metalness: 0.7, roughness: 0.3 }); addBox(g, 0.9, 0.12, 0.2, 0x39404e, x, 1.45, -5.8); addBall(g, 0.05, 0xff5a4f, x + 0.4, 1.9, -5.84, { emissive: 0xff3a2f, emissiveIntensity: 2, seg: 8 }); });
@@ -152,7 +152,7 @@ const SWEEP_CAFE = [spot('sweep', -29.2, 9, -27, 9), spot('sweep', -26.6, 9, -26
 const CRATE_SPOTS = [spot('crates', -26.05, -18.4, -27.4, -18.4), spot('crates', -26.05, -20.1, -27.4, -20.1)], DECKS = [spot('deck', -25.1, -20.55, -25.1, -22), spot('deck', -22.9, -20.55, -22.9, -22)];
 const ARCADE_SPOTS = [-16.1, -14.5, -12.9].map(x => spot('arcade', x, -17.1, x, -19));
 {
-  const b = buildHouse({ cx: -24, cz: -20, w: 8.2, h: 4.3, d: 7, wall: 0x4b4592, doorW: 2.6, doorH: 2.6, roof: 0x2f2b66, f: 'S', lamp: 0xc9a6ff }), g = b.g;
+  const b = buildHouse({ cx: -24, cz: -20, w: 8.2, sign: 4.4, h: 4.3, d: 7, wall: 0x4b4592, doorW: 2.6, doorH: 2.6, roof: 0x2f2b66, f: 'S', lamp: 0xc9a6ff }), g = b.g;
   addSign(g, '💿 GÁC ĐĨA THAN', 4.4, 0.72, 0, 3.72, 3.56, { bg: '#1c1440', fg: '#e6d4ff', glow: '#a855f7' });
   addBox(g, 5, 1.0, 1, 0x3a2a63, 0, 0.67, -1.9, { tex: 'wood' }); addBox(g, 5.2, 0.1, 1.15, 0xd8b98a, 0, 1.2, -1.9, { tex: 'wood' }); b.solid(0, -1.9, 5.2, 1.15, 'deck-bar');
   [-1.1, 1.1].forEach(x => { addBox(g, 1.05, 0.1, 0.85, 0x22283a, x, 1.3, -1.9); const d = addCyl(g, 0.36, 0.36, 0.05, 28, 0x0a0c12, x, 1.38, -1.9, { roughness: 0.25 }); d.userData.dyn = true; addCyl(d, 0.12, 0.12, 0.02, 16, x < 0 ? 0xd92d2d : 0xe2a52b, 0, 0.035, 0); addBox(d, 0.04, 0.012, 0.3, 0x4a5168, 0.2, 0.03, 0); animated.push({ type: 'spin', o: d, speed: 2.4 }); addBox(g, 0.05, 0.05, 0.6, 0xc3ccd9, x + 0.46, 1.4, -1.9, { ry: 0.35 }); });
@@ -175,7 +175,7 @@ const ARCADE_SPOTS = [-16.1, -14.5, -12.9].map(x => spot('arcade', x, -17.1, x, 
 // --- 5. LIBRARY ---
 const LIB = { x: -54, z: -12 }, STUDY_SEATS = [], SHELF_SPOTS = [];
 {
-  const b = buildHouse({ cx: LIB.x, cz: LIB.z, w: 10.6, h: 4.9, d: 9.6, wall: 0x2b7a72, doorW: 2.8, doorH: 2.8, roof: 0x1c4f4a, f: 'E' }), g = b.g, L = b.at;
+  const b = buildHouse({ cx: LIB.x, cz: LIB.z, w: 10.6, sign: 4.6, h: 4.9, d: 9.6, wall: 0x2b7a72, doorW: 2.8, doorH: 2.8, roof: 0x1c4f4a, f: 'E' }), g = b.g, L = b.at;
   [-2.1, 2.1].forEach(x => { addCyl(g, 0.22, 0.25, 4.3, 16, 0xf1e6cf, x, 2.2, 5.35); addBox(g, 0.62, 0.18, 0.62, 0xf1e6cf, x, 0.1, 5.35); addBox(g, 0.6, 0.18, 0.6, 0xf1e6cf, x, 4.35, 5.35); const p = L(x, 5.35); solidCircle(p.x, p.z, 0.32, 'column'); });
   addBox(g, 5.4, 0.4, 1.4, 0x1c4f4a, 0, 4.62, 5.3); addBox(g, 5.2, 0.14, 1.2, 0xf3f7fd, 0, 4.88, 5.3); addSign(g, '📚 THƯ VIỆN · LIBRARY', 4.6, 0.42, 0, 4.62, 6.02, { bg: '#123d39', fg: '#ffe6b0' });
   addCyl(g, 0.04, 0.05, 2.6, 8, 0xc3ccd9, -4.5, 5.9, 4.3); [0x15171c, 0xc92a2a, 0xf2c230].forEach((c, i) => addBox(g, 1.1, 0.23, 0.04, c, -3.92, 6.95 - i * 0.23, 4.3));
@@ -195,7 +195,7 @@ const SLED = { spot: spot('sled', -0.65, -35.6, 0.9, -35.6), pick: spot('sled', 
 const BOARD_SPOTS = [spot('board', 3.9, -33.7, 4.2, -35.2), spot('board', 5.5, -33.7, 5.2, -35.2)];
 let sawBlade, sawPlank;
 {
-  const b = buildHouse({ cx: -3, cz: -42, w: 10.6, h: 5, d: 8.2, wall: 0x9aa5b8, tex: 'stone', doorW: 2.8, doorH: 2.8, roof: 0x23614a, f: 'S', door: 0x2f6b50 }), g = b.g;
+  const b = buildHouse({ cx: -3, cz: -42, w: 10.6, sign: 4.8, h: 5, d: 8.2, wall: 0x9aa5b8, tex: 'stone', doorW: 2.8, doorH: 2.8, roof: 0x23614a, f: 'S', door: 0x2f6b50 }), g = b.g;
   addSign(g, '🐢 XƯỞNG RÙA NOEL', 4.8, 0.7, 0, 4.25, 4.16, { bg: '#12382a', fg: '#d6ffe4', glow: '#22c55e' }); addBox(b.roof, 1.1, 2.2, 1.1, 0xa65a45, 3.6, 6.1, -2.2, { tex: 'stone' }); addBox(b.roof, 1.3, 0.2, 1.3, 0xf3f7fd, 3.6, 7.25, -2.2);
   const puffs = []; for (let i = 0; i < 5; i++) { const p = addHalo(b.roof, 3.6, 7.5, -2.2, 1.6, dotTex, 0.2); p.material.blending = THREE.NormalBlending; puffs.push({ p, ph: i * 0.66, x: 3.6, z: -2.2 }); } animated.push({ type: 'steam', puffs, y: 7.4 });
   addBox(g, 5, 0.95, 1.2, 0x5b677f, 0, 0.62, -1.9, { tex: 'wood' }); addBox(g, 5.2, 0.12, 1.35, 0xc08a4e, 0, 1.16, -1.9, { tex: 'wood' }); b.solid(0, -1.9, 5.2, 1.35, 'bench');

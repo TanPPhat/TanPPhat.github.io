@@ -175,7 +175,6 @@ function buildHouse(o) {
   });
   W(doorW, h - doorH, t, 0, doorH + (h - doorH) / 2, fz); addBox(g, doorW + 0.3, 0.14, t + 0.1, trim, 0, doorH, fz);
   addBox(g, doorW + 0.8, 0.12, 1.3, 0x9aa7bc, 0, 0.06, d / 2 + 0.65, { tex: 'stone', uv: 3, cast: false });
-  const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.1, 8, 20), mat(0x1f6b3f)); wreath.position.set(0, doorH + 0.42, d / 2 + 0.06); g.add(wreath); addBall(g, 0.09, 0xd92d2d, 0, doorH + 0.1, d / 2 + 0.12);
 
   const roofG = new THREE.Group(); roofG.userData.dyn = true; g.add(roofG); // lifts away when the camera follows someone inside
   const rise = o.gable ? d * 0.3 : 0.6;
@@ -187,7 +186,10 @@ function buildHouse(o) {
   } else { addBox(roofG, w + 0.9, 0.34, d + 0.9, roof, 0, h + 0.17, 0); addBox(roofG, w + 0.7, 0.26, d + 0.7, 0xf3f7fd, 0, h + 0.46, 0); }
   addCyl(roofG, 0.02, 0.02, 0.8, 6, 0x333333, 0, h - 0.4, 0, { cast: false }); addBall(roofG, 0.26, 0xfff0c8, 0, h - 0.85, 0, { emissive: 0xffd27a, emissiveIntensity: 2.2, cast: false });
   const bulbs = [0xff5a4f, 0xffc94d, 0x4fc3ff, 0x6fe08a], nb = Math.round(w / 0.75);
-  for (let i = 0; i <= nb; i++) addBall(g, 0.09, bulbs[i % 4], -w / 2 + w * i / nb, h - 0.08 - Math.abs(Math.sin(i / nb * Math.PI * 4)) * 0.16, d / 2 + 0.47, { emissive: bulbs[i % 4], emissiveIntensity: 1.5, seg: 8, cast: false });
+  for (let i = 0; i <= nb; i++) { // the string of lights never crosses the shop sign: over the sign it climbs onto the edge of a flat roof
+    const x = -w / 2 + w * i / nb, over = Math.abs(x) < (o.sign || 0) / 2 + 0.2; if (over && o.gable) continue;
+    addBall(over ? roofG : g, 0.09, bulbs[i % 4], x, over ? h + 0.24 : h - (o.gable ? 0.42 : 0.08) - Math.abs(Math.sin(i / nb * Math.PI * 4)) * 0.14, d / 2 + (o.gable ? 0.76 : over ? 0.5 : 0.47), { emissive: bulbs[i % 4], emissiveIntensity: 1.5, seg: 8, cast: false });
+  }
   lightSpot(cx, base + h - 1, cz, o.lamp || 0xffc27a, 2.4, Math.max(w, d) * 1.6);
 
   const doorG = new THREE.Group(); doorG.userData.dyn = true; g.add(doorG); const leaf = [];
@@ -196,6 +198,8 @@ function buildHouse(o) {
     addBox(pv, lw, 0.9, 0.09, o.door || 0x6b3d1d, x, 0.45, 0, { tex: 'wood' }); addBox(pv, lw, 0.16, 0.09, o.door || 0x6b3d1d, x, doorH - 0.3, 0);
     addBox(pv, 0.12, doorH - 0.24, 0.09, o.door || 0x6b3d1d, -s * 0.06, (doorH - 0.24) / 2, 0); addBox(pv, 0.12, doorH - 0.24, 0.09, o.door || 0x6b3d1d, -s * (lw - 0.06), (doorH - 0.24) / 2, 0);
     addGlass(pv, lw - 0.24, doorH - 1.3, 0.05, x, 0.9 + (doorH - 1.3) / 2, 0); addBall(pv, 0.055, 0xe8c25a, -s * (lw - 0.08), 1.05, 0.09, { metalness: 0.8, roughness: 0.3 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.065, 7, 18), mat(0x1f6b3f)), wy = Math.min(1.72, doorH - 0.75); ring.position.set(x, wy, 0.09); pv.add(ring); // a wreath on each door leaf, well below the sign
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.5; addBall(pv, 0.028, i % 2 ? 0xd92d2d : 0xf2c84b, x + Math.cos(a) * 0.2, wy + Math.sin(a) * 0.2, 0.15, { seg: 6, cast: false }); } [-1, 1].forEach(q => addBox(pv, 0.13, 0.08, 0.04, 0xd92d2d, x + q * 0.06, wy - 0.21, 0.15, { rz: q * 0.5, cast: false }));
     doorG.add(pv); leaf.push(pv);
   });
   const th = at(0, d / 2 - 0.2); DOORS.push({ L: leaf[0], R: leaf[1], x: th.x, z: th.z, open: 0 });

@@ -124,7 +124,7 @@ for (const s of SEATS) {
 // =========================================================
 const actors = []; // player + villagers
 const simStats = { repath: 0, sidestep: 0, navFail: 0, short: [], done: {}, failed: {} };
-const moving = o => (o.nav && !o.chat) || o.drive;
+const moving = o => (o.nav && !o.chat) || o.drive || o.isFriend && o.sp > 0.3;
 const still = me => actors.filter(o => o !== me && !moving(o) && !o.anchored && o.sp < 0.3 && dist2D(o, me) < 30);
 
 function goTo(a, x, z, speed) {
@@ -179,7 +179,7 @@ function walkActor(a, dt) {
     }
   }
   if (a.drive) { tvx = a.drive.x; tvz = a.drive.z; } // keyboard
-  a.vx = damp(a.vx, tvx, 11, dt); a.vz = damp(a.vz, tvz, 11, dt); if (Math.abs(a.vx) + Math.abs(a.vz) < 0.02) a.vx = a.vz = 0;
+  const grip = a.grip || 11; a.vx = damp(a.vx, tvx, grip, dt); a.vz = damp(a.vz, tvz, grip, dt); if (Math.abs(a.vx) + Math.abs(a.vz) < 0.02) a.vx = a.vz = 0;
   const p = resolveSolids(a.x + a.vx * dt, a.z + a.vz * dt, BODY_R); if (steep[keyAt(p.x, p.z)] && !steep[keyAt(a.x, a.z)]) { if (!steep[keyAt(p.x, a.z)]) p.z = a.z; else { p.x = a.x; if (steep[keyAt(a.x, p.z)]) p.z = a.z; } } // nobody walks up a cliff
   const mx = p.x - a.x, mz = p.z - a.z, moved = Math.hypot(mx, mz); a.x = p.x; a.z = p.z;
   a.sp = damp(a.sp, dt > 0 ? moved / dt : 0, 14, dt); a.walked = moved;

@@ -5,46 +5,53 @@
 // =========================================================
 const $ = id => document.getElementById(id);
 const player = makeActor({ name: '★ TanPPhat', isPlayer: true, id: 99, x: -0.6, z: 16.6, yaw: Math.PI, coat: 0xc8282e, scarf: 0xffe9a8, hat: 'santa' });
-player.task = null; player.wantSeat = null; actors.push(player);
-const GEAR = { none: ['none', ''], cocoa: ['cup', '☕ cacao'], skates: ['skates', '⛸️ giày băng'], skis: ['skis', '🎿 ván trượt'], rod: ['rod', '🎣 cần câu'], candle: ['candle', '🕯️ nến ước'], lantern: ['lantern', '🏮 đèn lồng'], nuts: ['nuts', '🌰 hạt dẻ'], book: ['book', '📖 sách'] };
-let playerGear = 'none';
+player.task = null; player.wantSeat = null; player.pace = 4.4; player.locked = false; actors.push(player);
 const keys = {};
-window.addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (e.code === 'KeyE' && !e.repeat) toggleSit(); });
+const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || ''), EMOTE_KEYS = Object.keys(EMOTES);
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; if (typing(e)) { if (e.key === 'Escape') e.target.blur(); return; } keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (e.repeat) return;
+  if (e.code === 'KeyE') act(0); else if (e.code === 'KeyF') act(1); else if (e.code === 'KeyH') toggleBare(); else if (e.code === 'Enter' && net.on && e.target === document.body) { openPop('room-panel', true); $('chat-in').focus(); e.preventDefault(); } else if (/^Digit[1-8]$/.test(e.code)) emote(EMOTE_KEYS[+e.code[5] - 1]); else if (e.code === 'Escape') openPop('');
+});
 window.addEventListener('keyup', e => { if (e.key === 'Meta') for (const k in keys) keys[k] = false; keys[e.code] = false; }); // macOS drops keyups while Cmd is held
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-function setSitButton() { $('btn-sit').textContent = player.seat ? '🧍 Đứng dậy (E)' : '🪑 Ngồi ghế (E)'; }
+function setSitButton() { play.t = 0; }
 function* playerSit(seat) {
   const ok = yield* walk(player, seat.ap, 4.6); if (!ok || (seat.by && seat.by !== player)) { showToast(ok ? 'Ghế vừa có người ngồi mất rồi!' : 'Không tới được ghế đó.'); player.wantSeat = null; return; }
-  seat.by = player; player.seat = seat; setSitButton(); yield* slide(player, seat.x, seat.z, seat.yaw, 0.6, 'sit'); showToast('Đã ngồi xuống'); for (;;) { player.pose = playerGear === 'cocoa' ? 'sip' : playerGear === 'nuts' ? 'nibble' : playerGear === 'book' || seat.tag === 'study' ? 'study' : playerGear === 'rod' ? 'fish' : seat.tag === 'fire' ? 'warm' : 'sit'; yield; }
+  take(seat); player.seat = seat; setSitButton(); yield* slide(player, seat.x, seat.z, seat.yaw, 0.6, 'sit'); if (player.gear === 'book') setGear(player, 'openbook');
+  for (;;) { const g = player.gear; player.pose = g === 'cup' ? 'sip' : FOOD[g] ? 'nibble' : g === 'openbook' ? 'study' : g === 'rod' ? 'fish' : seat.tag === 'fire' || seat.tag === 'camp' ? 'warm' : 'sit'; player.status = g === 'cup' ? 'nhấp từng ngụm cacao ☕' : FOOD[g] ? 'đang ăn ' + HOLDING[g] : g === 'openbook' ? 'đang đọc sách 📖' : ''; yield; }
 }
 function* playerStand() { const s = player.seat; yield* standUp(player); if (s && s.by === player) s.by = null; setSitButton(); }
 function goSit(seat) { if (seat.by && seat.by !== player) return showToast('Ghế này đang có người ngồi rồi!'); if (seat === player.seat) return toggleSit(); stopNav(player); player.wantSeat = seat;
-  const from = player.seat; if (from && player.pose === 'idle') return; player.task = from ? (function* () { yield* playerStand(); yield* playerSit(seat); })() : playerSit(seat); showToast('Đang đi tới ghế…'); }
+  const from = player.seat; if (player.locked || from && player.pose === 'idle') return; if (!from) stopTask(); player.task = from ? (function* () { yield* leaveSeat(); yield* playerSit(seat); })() : playerSit(seat); showToast('Đang đi tới ghế…'); }
 function toggleSit() {
-  if (player.seat) { if (player.pose !== 'idle') player.task = playerStand(); return; }
+  if (player.seat) { if (player.pose !== 'idle') player.task = leaveSeat(); return; }
   let best = null, bd = 16; for (const s of SEATS) { if (!s.ap || s.by) continue; const d = dist2D(s, player); if (d < bd) { bd = d; best = s; } } best ? goSit(best) : showToast('Không có ghế trống gần đây');
 }
-$('btn-sit').addEventListener('click', toggleSit);
+$('act-e').addEventListener('click', () => act(0)); $('act-f').addEventListener('click', () => act(1));
+
+// a new coat colour in a room: build the visitor again with it
+function repaintPlayer(coat) { if (player.coat === coat) return; const old = player.rig, was = player.gear; player.coat = coat; scene.remove(old.root); player.rig = buildPerson(player); player.rig.root.updateMatrixWorld = function (f) { if (this.visible) protoUpdate.call(this, f); }; scene.add(player.rig.root); old.body.geometry.dispose(); setGear(player, was); }
 
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 32), new THREE.MeshBasicMaterial({ color: lin(0xffc94d), transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); ring.rotation.x = -Math.PI / 2; ring.userData.noBake = true; scene.add(ring);
 function settle() { if (cam.fresh === false || cam.touched > 0) { cam.fresh = false; return; } cam.fresh = false; if (cam.follow === player && cam.pitch < 0.2) cam.tween = { yaw: cam.yaw, pitch: 0.34, t: 2.2 }; } // the page opens on a low view through the gate; the first step lifts the camera to a walking view
 function playerGo(x, z) {
-  settle();
+  if (player.locked) return showToast('Đang trên cáp kéo, chờ tới đỉnh đã!'); settle();
   player.wantSeat = null; const go = () => { if (goTo(player, x, z, keys.ShiftLeft ? 8 : 5.6)) { const g = player.nav.goal; ring.position.set(g.x, groundY(g.x, g.z) + 0.05, g.z); ring.material.opacity = 0.95; } else showToast('Chỗ đó không đi tới được'); };
-  if (player.seat) player.task = (function* () { yield* playerStand(); go(); })(); else { player.task = null; player.anchored = false; go(); }
+  if (player.seat) player.task = (function* () { yield* leaveSeat(); go(); })(); else { stopTask(); go(); }
 }
 
 function updatePlayer(dt) {
-  player.dt = dt; let mx = 0, mz = 0; if (keys.KeyW || keys.ArrowUp) mz--; if (keys.KeyS || keys.ArrowDown) mz++; if (keys.KeyA || keys.ArrowLeft) mx--; if (keys.KeyD || keys.ArrowRight) mx++;
-  const ice = isOnLake(player.x, player.z) && groundY(player.x, player.z) <= LAKE.y + 0.01, slope = terrainY(player.x, player.z) > 0.6; player.drive = null;
-  if (mx || mz) {
+  player.dt = dt; if (player.speechT > 0 && (player.speechT -= dt) <= 0) player.speech = ''; const g = player.gear; let mx = 0, mz = 0; if (keys.KeyW || keys.ArrowUp) mz--; if (keys.KeyS || keys.ArrowDown) mz++; if (keys.KeyA || keys.ArrowLeft) mx--; if (keys.KeyD || keys.ArrowRight) mx++;
+  const ice = isOnLake(player.x, player.z) && groundY(player.x, player.z) <= LAKE.y + 0.01, slope = terrainY(player.x, player.z) > 0.6; player.drive = null; player.grip = ice && !player.nav ? g === 'skates' ? (mx || mz ? 2.6 : 0.95) : 1.5 : 11;
+  if ((mx || mz) && !player.locked) {
     settle();
-    if (player.seat) { if (player.pose !== 'idle') player.task = playerStand(); }
-    else { if (player.task) { player.task = null; player.wantSeat = null; player.anchored = false; } stopNav(player); const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), wx = mx * c + mz * s, wz = -mx * s + mz * c, l = Math.hypot(wx, wz); let v = keys.ShiftLeft || keys.ShiftRight ? 8 : 5; if (playerGear === 'skates') v = ice ? 8.5 : 2.6; if (playerGear === 'skis') v = slope ? 9.5 : 4; player.drive = { x: wx / l * v, z: wz / l * v }; }
+    if (player.seat) { if (player.pose !== 'idle') player.task = leaveSeat(); }
+    else if (player.pose !== 'floor') { if (player.task) stopTask(); stopNav(player); const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), wx = mx * c + mz * s, wz = -mx * s + mz * c, l = Math.hypot(wx, wz); let v = keys.ShiftLeft || keys.ShiftRight ? 8 : 5; if (g === 'skates') v = ice ? 8.5 : 2.6; if (g === 'skis') v = slope ? 9.5 : 4; if (g === 'tray') v = Math.min(v, 4); player.drive = { x: wx / l * v, z: wz / l * v }; }
   }
   if (player.task) { if (player.task.next().done) { player.task = null; } } else if (player.nav && player.nav.failed) stopNav(player);
-  if (!player.seat && !player.anchored) player.pose = playerGear === 'skates' && ice && player.sp > 0.6 ? 'skate' : playerGear === 'skis' && player.sp > 0.6 ? (slope ? 'ski' : 'glide') : playerGear === 'candle' && player.sp < 0.3 && dist2D(player, SHRINE) < 7 ? 'pray' : playerGear === 'cocoa' && player.sp < 0.2 ? 'drink' : playerGear === 'nuts' && player.sp < 0.2 ? 'nibble' : fest.show && player.sp < 0.2 && playerGear === 'none' ? 'watch' : 'idle';
+  if (!player.seat && !player.anchored && !player.task) player.pose = g === 'skates' && ice && player.sp > 0.6 ? 'skate' : g === 'skis' && player.sp > 0.6 ? (slope ? 'ski' : 'glide') : g === 'cup' && player.sp < 0.2 ? 'drink' : FOOD[g] && player.sp < 0.2 ? 'nibble' : fest.cheer > 0 && player.sp < 0.2 && g === 'none' ? 'cheer' : fest.show && player.sp < 0.2 && g === 'none' ? 'watch' : 'idle';
+  updatePlay(dt);
   ring.material.opacity = player.nav ? 0.95 : Math.max(0, ring.material.opacity - dt * 3); ring.scale.setScalar(1 + Math.sin(simTime * 6) * 0.08);
 }
 
@@ -78,30 +85,28 @@ function sceneClick(x, y) {
 // =========================================================
 // 13. MUSIC & HUD
 // =========================================================
-const TRACKS = [
-  { name: 'Lo-Fi', chords: [[261.63, 329.63, 392, 493.88], [220, 261.63, 329.63, 392], [174.61, 220, 261.63, 329.63], [196, 246.94, 293.66, 349.23]] },
-  { name: 'Jingle Chill', chords: [[329.63, 392, 493.88], [293.66, 349.23, 440], [261.63, 329.63, 392], [349.23, 440, 523.25]] },
-  { name: 'Jazz Đêm', chords: [[293.66, 349.23, 440, 523.25], [196, 246.94, 329.63, 392], [261.63, 329.63, 392, 493.88], [220, 277.18, 329.63, 392]] }
-];
-let track = 0, audio = null, playing = false, beat = null, step = 0; const setText = (id, icon, txt) => { $(id).innerHTML = icon + ' <span class="txt"></span>'; $(id).lastChild.textContent = txt; };
-function playChord() { if (!playing) return; if (audio.state !== 'running') { wakeAudio(); return; } const now = audio.currentTime, c = TRACKS[track].chords[step++ % TRACKS[track].chords.length]; c.forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(), s = now + i * 0.06; o.type = i ? 'sine' : 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.032, s + 0.16); g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2); o.connect(g); g.connect(audio.destination); o.start(s); o.stop(now + 2.3); }); }
-const wakeAudio = () => { if (playing && audio && audio.state !== 'running') audio.resume().catch(() => {}); }; window.addEventListener('pointerup', wakeAudio); document.addEventListener('visibilitychange', wakeAudio);
-function startTrack(i) { track = i; audio = audio || new (window.AudioContext || window.webkitAudioContext)(); playing = true; clearInterval(beat); audio.resume().then(playChord, () => {}); beat = setInterval(playChord, 2300); setText('btn-audio', '🔊', 'Nhạc: ' + TRACKS[i].name); $('btn-audio').classList.add('active'); showToast('💿 Đang phát: ' + TRACKS[i].name); }
-$('btn-audio').addEventListener('click', () => { if (!playing) return startTrack(track); playing = false; clearInterval(beat); setText('btn-audio', '🔇', 'Nhạc: ' + TRACKS[track].name); $('btn-audio').classList.remove('active'); });
+const setText = (id, icon, txt) => { $(id).innerHTML = icon + ' <span class="txt"></span>'; $(id).lastChild.textContent = txt; };
+$('btn-audio').addEventListener('click', () => music.on ? stopMusic() : startTrack(music.track)); $('btn-next').addEventListener('click', nextTune); showMusic();
+// small panels that drop down from the buttons: one at a time
+const POPS = { 'gear-panel': 'btn-gear', 'room-panel': 'btn-room', 'set-panel': 'btn-set' };
+function openPop(id, keep = false) { for (const k in POPS) { const on = k === id && (keep || !$(k).classList.contains('open')); $(k).classList.toggle('open', on); $(POPS[k]).setAttribute('aria-expanded', on); } }
+for (const k in POPS) $(POPS[k]).addEventListener('click', () => openPop(k));
+function toggleBare() { const on = document.body.classList.toggle('bare'); openPop(''); $('btn-bare').textContent = on ? '👁️' : '🙈'; $('btn-bare').title = on ? 'Hiện lại bảng điều khiển (H)' : 'Ẩn hết bảng, chỉ ngắm cảnh (H)'; }
+$('btn-bare').addEventListener('click', toggleBare);
 
 let toastT = 0; function showToast(m) { const e = $('toast'); e.textContent = m; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2400); }
 let inspecting = null;
-function refreshInspector() { if (!inspecting) return; const i = inspecting; let t = ''; if (i.npc) t = 'Hiện tại: ' + (i.npc.chat ? 'đang trò chuyện 💬' : i.npc.status || 'đang dạo chơi'); else if (i.count === 'mail') t = `Đang có ${village.mail} lá thư chờ phát`; else if (i.count === 'gifts') t = `Trên xe đang có ${SLED.count}/6 hộp quà`; if ($('insp-now').textContent !== t) $('insp-now').textContent = t; }
+function refreshInspector() { if (!inspecting) return; const i = inspecting; let t = ''; if (i.npc) t = i.npc.isFriend ? HOLDING[i.npc.gear] || '' : 'Hiện tại: ' + (i.npc.chat ? 'đang trò chuyện 💬' : i.npc.status || 'đang dạo chơi'); else if (i.count === 'mail') t = `Đang có ${village.mail} lá thư chờ phát`; else if (i.count === 'gifts') t = `Trên xe đang có ${SLED.count}/6 hộp quà`; if ($('insp-now').textContent !== t) $('insp-now').textContent = t; }
 function openInspector(info) {
   inspecting = info; const n = info.npc; $('insp-title').textContent = n ? n.name : info.name; $('insp-body').textContent = n ? n.desc : info.desc; const tags = $('insp-tags'), acts = $('insp-actions'); tags.textContent = acts.textContent = '';
   const btn = (t, f) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.addEventListener('click', f); acts.appendChild(b); };
-  if (n) btn('🎥 Đi theo ' + n.name, () => { setFollow(n); cam.wantDist = 14; }); else { (info.channels || []).forEach(c => { const s = document.createElement('span'); s.className = 'insp-tag'; s.textContent = c; tags.appendChild(s); }); if (info.view) btn('🔭 Nhìn xuống làng', viewVillage); if (info.hasMusicPicker) TRACKS.forEach((k, i) => btn('💿 ' + k.name, () => startTrack(i))); }
+  if (n) { if (!n.isFriend) btn('💬 Hỏi chuyện', () => { if (n.chat || n.pose === 'lie') return showToast(n.name + (n.chat ? ' đang dở câu chuyện, chờ chút nha' : ' đang ngủ mà')); n.lookAt = player; n.lookT = 4; const s = about(n); say(n, s, 5); $('insp-body').textContent = '“' + s + '”'; }); btn('🎥 Đi theo ' + n.name, () => { setFollow(n); cam.wantDist = 14; }); } else { (info.channels || []).forEach(c => { const s = document.createElement('span'); s.className = 'insp-tag'; s.textContent = c; tags.appendChild(s); }); if (info.view) btn('🔭 Nhìn xuống làng', viewVillage); if (info.hasMusicPicker) TRACKS.forEach((k, i) => btn('💿 ' + k.name, () => startTrack(i))); }
   refreshInspector(); $('inspector').classList.add('show');
 }
 function viewVillage() { setFollow(null); cam.want.set(1, 5, -6); cam.wantDist = 94; cam.tween = { yaw: Math.PI + 0.02, pitch: 0.315, t: 4 }; }
 $('insp-close').addEventListener('click', () => { inspecting = null; $('inspector').classList.remove('show'); });
-document.querySelectorAll('.btn[data-gear]').forEach(b => b.addEventListener('click', () => { playerGear = b.dataset.gear; setGear(player, GEAR[playerGear][0]); document.querySelectorAll('.btn[data-gear]').forEach(o => o.classList.toggle('equipped', o === b)); if (playerGear === 'candle') { releaseLantern(player.x, player.z); showToast('Đã thắp nến và thả một đèn ước ✨'); } else showToast('Đang dùng: ' + b.textContent.trim()); $('gear-panel').classList.remove('open'); }));
-$('btn-gear').addEventListener('click', () => $('gear-panel').classList.toggle('open'));
+document.querySelectorAll('.btn[data-do]').forEach(b => b.addEventListener('click', () => { openPop(''); errand(b.dataset.do); }));
+{ const box = $('emotes'); Object.keys(EMOTES).forEach((k, i) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = EMOTES[k][0]; b.title = EMOTES[k][1] + ' (' + (i + 1) + ')'; b.setAttribute('aria-label', EMOTES[k][1]); b.addEventListener('click', () => { if (k === 'rocket' || k === 'dance' || k === 'photo') openPop(''); emote(k); }); box.appendChild(b); }); }
 document.querySelectorAll('.zone-btn').forEach(b => b.addEventListener('click', () => { const z = ZONES[b.dataset.zone]; document.querySelectorAll('.zone-btn').forEach(o => o.classList.toggle('active', o === b)); setFollow(null); cam.want.set(z.x, terrainY(z.x, z.z) + 1.5, z.z); cam.wantDist = z.camDist * (camera.aspect < 0.8 ? 1.35 : 1); cam.tween = { yaw: z.yaw === undefined ? 0.45 : z.yaw, pitch: z.pitch === undefined ? 0.42 : z.pitch, t: 2.2 }; openInspector(z); }));
 $('btn-follow').addEventListener('click', () => setFollow(cam.follow ? null : player));
 
@@ -120,31 +125,41 @@ function tuneQuality(raw) {
 }
 
 // ---- time of day: the village runs on the visitor's clock; these buttons only move it
-const TIME_BTN = { live: () => { useRealTime(); showToast('🕒 Làng chạy theo giờ máy của bạn'); }, aurora: () => { setVillageTime(22, 10); weather.snow = 0.1; showToast('🌌 22:10, trời quang có cực quang'); }, sunset: () => { setVillageTime(17, 12); showToast('🌅 17:12, mặt trời sắp lặn'); }, day: () => { setVillageTime(9, 20); showToast('❄️ 9:20, buổi sáng trong làng'); }, noel: () => { setVillageTime(23, 59, 38, [24, 12]); setFollow(player); if (dist2D(player, PLAZA) > 16) playerGo(2, 14); showToast('🎆 Còn 22 giây nữa là Giáng Sinh, nhìn lên trời nha!'); } };
+const TIME_BTN = { live: () => { useRealTime(); showToast('🕒 Làng chạy theo giờ máy của bạn'); }, aurora: () => { setVillageTime(22, 10); weather.snow = 0.1; showToast('🌌 22:10, trời quang có cực quang'); }, sunset: () => { setVillageTime(17, 12); showToast('🌅 17:12, mặt trời sắp lặn'); }, day: () => { setVillageTime(9, 20); showToast('❄️ 9:20, buổi sáng trong làng'); }, noel: () => { setVillageTime(23, 59, 38, [24, 12]); if (!music.on && !music.ctx && musicSaved.on === undefined) startTrack(0, true); setFollow(player); if (dist2D(player, PLAZA) > 16) playerGo(2, 14); showToast('🎆 Còn 22 giây nữa là Giáng Sinh, nhìn lên trời nha!'); } };
 function markTime(k) { for (const b in TIME_BTN) $('btn-time-' + b).classList.toggle('active', b === k); }
-for (const k in TIME_BTN) $('btn-time-' + k).addEventListener('click', () => { TIME_BTN[k](); markTime(k); blendSky(hourOf(villageNow()), false); });
+for (const k in TIME_BTN) $('btn-time-' + k).addEventListener('click', () => { if (net.guest) return showToast('Giờ trong phòng do chủ phòng chỉnh, để mọi người cùng xem một cảnh'); if (k === 'noel') openPop(''); TIME_BTN[k](); markTime(k); blendSky(hourOf(villageNow()), false); });
 let hudT = 0; const two = v => String(v).padStart(2, '0');
 function updateHud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.25; const d = villageNow(), y = d.getMonth() === 11 && d.getDate() > 25 ? d.getFullYear() + 1 : d.getFullYear(), left = new Date(y, 11, 25) - d, s = Math.floor(left / 1000), days = Math.floor(s / 86400), txt = `${two(d.getHours())}:${two(d.getMinutes())}`;
-  const c = $('hud-clock'); if (c.textContent !== txt) c.textContent = txt; const n = left <= 0 ? 'Giáng Sinh an lành! 🎄' : days > 0 ? `còn ${days} ngày ${Math.floor(s % 86400 / 3600)} giờ tới Giáng Sinh` : `còn ${two(Math.floor(s / 3600))}:${two(Math.floor(s % 3600 / 60))}:${two(s % 60)} tới Giáng Sinh`; if ($('hud-left').textContent !== n) $('hud-left').textContent = n; tidySigns();
+  const c = $('hud-clock'); if (c.textContent !== txt) c.textContent = txt; const n = left <= 0 ? 'Giáng Sinh an lành! 🎄' : days > 0 ? `còn ${days} ngày ${Math.floor(s % 86400 / 3600)} giờ tới Giáng Sinh` : `còn ${two(Math.floor(s / 3600))}:${two(Math.floor(s % 3600 / 60))}:${two(s % 60)} tới Giáng Sinh`; if ($('hud-left').textContent !== n) $('hud-left').textContent = n; let here = null, hd = 24; const at = cam.follow || cam.at; for (const z of Object.values(ZONES)) { const q = Math.hypot(z.x - at.x, z.z - at.z); if (q < hd) { hd = q; here = z; } } const p = '📍 ' + (here ? here.name : 'Đường làng'); if ($('hud-place').textContent !== p) $('hud-place').textContent = p; tidySigns();
 }
 
 // ---- floating names and speech
 const layer = $('labels-layer');
-function makeTag(a) { const w = document.createElement('div'); w.className = 'tag-3d'; w.innerHTML = '<div class="tag-in"><div class="speech-bubble" hidden></div><div class="npc-pill"><span></span><span class="npc-state"></span></div></div>'; w.querySelector('.npc-pill').classList.toggle('player', !!a.isPlayer); w.querySelector('.npc-pill span').textContent = a.name; layer.appendChild(w); return { w, bubble: w.querySelector('.speech-bubble'), state: w.querySelector('.npc-state'), s: null, b: null, on: null, far: null }; }
+function makeTag(a) { const w = document.createElement('div'); w.className = 'tag-3d' + (a.isPlayer || a.isFriend ? ' mate' : ''); w.innerHTML = '<div class="tag-in"><div class="speech-bubble" hidden></div><div class="npc-pill"><span></span><span class="npc-state"></span></div></div>'; w.querySelector('.npc-pill').classList.toggle('player', !!a.isPlayer); w.querySelector('.npc-pill').classList.toggle('friend', !!a.isFriend); w.querySelector('.npc-pill span').textContent = a.name; layer.appendChild(w); return { w, bubble: w.querySelector('.speech-bubble'), pillE: w.querySelector('.npc-pill'), state: w.querySelector('.npc-state'), s: null, b: null, on: null, far: null, pill: null, near: false }; }
 for (const a of actors) { a.tag = makeTag(a); if (!a.isPlayer) clickable(a.rig.root, { npc: a }); }
 const signTags = Object.values(ZONES).map(z => { const e = document.createElement('div'); e.className = 'zone-sign'; e.textContent = z.name; layer.appendChild(e); return { z, e, on: null }; });
 const pv = new THREE.Vector3(), project = (x, y, z) => { pv.set(x, y, z).project(camera); return pv.z < 1 && Math.abs(pv.x) < 1.15 && Math.abs(pv.y) < 1.2 ? { x: (pv.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - pv.y * 0.5) * window.innerHeight } : null; };
 // where two zone signs would overlap, only the nearer one stays
 function tidySigns() { const kept = []; for (const s of signTags.filter(q => q.p).sort((a, b) => a.d - b.d)) { const w = (s.w = s.w || s.e.offsetWidth) + 10, hit = kept.some(k => Math.abs(k.p.x - s.p.x) < (k.w + w) / 2 && Math.abs(k.p.y - s.p.y) < 26); s.e.style.visibility = hit ? 'hidden' : ''; if (!hit) kept.push(s); } }
 const show = (o, e, on) => { if (o.on !== on) { o.on = on; e.style.display = on ? '' : 'none'; } };
+// Names and speech: by default only for whoever is close to you (or to the camera), so a view from afar stays a view.
+const NAMES = [['near', 'Tên: Khi lại gần'], ['all', 'Tên: Luôn hiện'], ['off', 'Tên: Tắt hết']]; let names = 0; try { names = Math.max(0, NAMES.findIndex(q => q[0] === localStorage.getItem('lang.ten'))); } catch (e) { /* private window */ }
+$('btn-names').addEventListener('click', () => { names = (names + 1) % 3; try { localStorage.setItem('lang.ten', NAMES[names][0]); } catch (e) { /* private window */ } setText('btn-names', '🏷️', NAMES[names][1]); }); setText('btn-names', '🏷️', NAMES[names][1]);
+function wantsTag(a, d) { // 0: nothing, 1: name and speech
+  if (a.isFriend) return names === 2 ? !!a.speech && d < 60 : d < 60; if (a.isPlayer) return names === 1 || names === 0 && !!a.speech && d < 60; if (names === 1) return d < 80; if (names === 2) return false;
+  const me = dist2D(a, player), on = a.tag.near ? 1.25 : 1; return d < 15 * on || me < 5.5 * on && d < 42 || a === cam.follow && d < 42;
+}
+let nearT = 0; const nearest = new Set();
 function updateTags() {
+  if (names === 0 && (nearT -= 1) <= 0) { nearT = 12; const L = []; for (const a of npcs) { const d = camera.position.distanceTo(a.rig.root.position); a.tag.near = wantsTag(a, d); if (a.tag.near) L.push([a, Math.min(dist2D(a, player), d * 0.4) - (a === cam.follow ? 99 : 0)]); } nearest.clear(); L.sort((p, q) => p[1] - q[1]).slice(0, 5).forEach(q => nearest.add(q[0])); } // a crowd shows five names at most
   for (const a of actors) {
-    const t = a.tag, r = a.rig.root.position, d = camera.position.distanceTo(r), p = d < 80 || a.isPlayer ? project(r.x, r.y + (a.pose === 'lie' ? 0.9 : (a.seat || a.pose === 'crouch' || a.pose === 'floor' || a.pose === 'open' ? 2.5 : 2.85) * a.rig.size + 0.12), r.z) : null; show(t, t.w, !!p); if (!p) continue;
+    const t = a.tag, r = a.rig.root.position, d = camera.position.distanceTo(r), want = names === 0 && !a.isPlayer && !a.isFriend ? nearest.has(a) : wantsTag(a, d), p = want ? project(r.x, r.y + (a.pose === 'lie' ? 0.9 : (a.seat || a.pose === 'crouch' || a.pose === 'floor' || a.pose === 'open' ? 2.5 : 2.85) * a.rig.size + 0.12), r.z) : null; show(t, t.w, !!p); if (!p) continue;
     t.w.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0)`; t.w.style.zIndex = a.speech ? 999 : Math.round(500 - d * 4); const far = d > 24 && a !== cam.follow; if (far !== t.far) { t.far = far; t.w.classList.toggle('far', far); }
-    const s = a.isPlayer ? (a.seat ? '🪑 đang ngồi' : GEAR[playerGear][1]) : a.chat ? 'đang trò chuyện 💬' : a.fest ? '' : a.status; if (s !== t.s) { t.s = s; t.state.textContent = s ? '· ' + s : ''; } if (a.speech !== t.b) { t.b = a.speech; t.bubble.textContent = a.speech; t.bubble.hidden = !a.speech; }
+    const pill = !a.isPlayer || names === 1; if (pill !== t.pill) { t.pill = pill; t.pillE.style.display = pill ? '' : 'none'; }
+    const s = a.isPlayer ? (a.seat ? '🪑 đang ngồi' : HOLDING[a.gear] || '') : a.isFriend ? HOLDING[a.gear] || '' : a.chat ? 'đang trò chuyện 💬' : a.fest ? '' : a.status; if (s !== t.s) { t.s = s; t.state.textContent = s ? '· ' + s : ''; } if (a.speech !== t.b) { t.b = a.speech; t.bubble.textContent = a.speech; t.bubble.hidden = !a.speech; }
   }
-  for (const s of signTags) { const y = terrainY(s.z.x, s.z.z) + 9.4, d = camera.position.distanceTo(pv.set(s.z.x, y, s.z.z)), p = d > 34 && d < 125 && cam.pitch > 0.12 ? project(s.z.x, y, s.z.z) : null; s.p = p; s.d = d; show(s, s.e, !!p); if (p) { s.e.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) translate(-50%,-100%)`; s.e.style.zIndex = Math.round(400 - d * 3); } }
+  for (const s of signTags) { const y = terrainY(s.z.x, s.z.z) + 9.4, d = camera.position.distanceTo(pv.set(s.z.x, y, s.z.z)), p = names === 1 && d > 34 && d < 125 && cam.pitch > 0.12 ? project(s.z.x, y, s.z.z) : null; s.p = p; s.d = d; show(s, s.e, !!p); if (p) { s.e.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) translate(-50%,-100%)`; s.e.style.zIndex = Math.round(400 - d * 3); } }
 }
 
 // =========================================================
@@ -266,7 +281,7 @@ function updateClock(dt, t) {
   if (CLOCK.ring > 0 && (CLOCK.next -= dt) <= 0) { CLOCK.ring--; CLOCK.next = 2.1; CLOCK.swing = 1; chime(); } CLOCK.swing = Math.max(0, (CLOCK.swing || 0) - dt * 0.35); CLOCK.bell.rotation.z = Math.sin(t * 5) * 0.5 * CLOCK.swing;
 }
 // a bell stroke, only when the visitor has turned sound on
-function chime(f = 196, vol = 0.09) { if (!playing || !audio || audio.state !== 'running') return; const now = audio.currentTime; [[1, 1], [2.0, 0.5], [2.4, 0.35], [3.0, 0.22], [4.2, 0.12]].forEach(([k, v]) => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol * v, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + 3.4 / Math.sqrt(k)); o.connect(g); g.connect(audio.destination); o.start(now); o.stop(now + 3.6); }); }
+function chime(f = 196, vol = 0.09) { if (!soundReady()) return; const audio = music.ctx, now = audio.currentTime; [[1, 1], [2.0, 0.5], [2.4, 0.35], [3.0, 0.22], [4.2, 0.12]].forEach(([k, v]) => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol * v, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + 3.4 / Math.sqrt(k)); o.connect(g); g.connect(music.fx); o.start(now); o.stop(now + 3.6); }); }
 const RED = lin(0xff3b30), BLUE = lin(0x3fa9f5), snapV = new THREE.Vector3(), snapQ = new THREE.Matrix4(), lookV = new THREE.Vector3();
 function updateCamera(dt) {
   const f = cam.follow; if (f) cam.want.set(f.rig.root.position.x, f.rig.root.position.y + 1.5, f.rig.root.position.z); cam.at.lerp(cam.want, 1 - Math.exp(-6.5 * dt)); cam.dist = damp(cam.dist, cam.wantDist, 7, dt); cam.lift = damp(cam.lift, cam.indoor ? Math.max(0, 0.8 - cam.pitch) : 0, 4, dt); if (cam.tween) { const w = cam.tween; cam.yaw += wrapAngle(w.yaw - cam.yaw) * (1 - Math.exp(-3.2 * dt)); cam.pitch = damp(cam.pitch, w.pitch, 3.2, dt); if ((w.t -= dt) <= 0) cam.tween = null; }
@@ -289,7 +304,7 @@ function cullCrowd() {
 }
 
 let time = 0; const clock = new THREE.Clock();
-function simulate(dt) { time += dt; updatePlayer(dt); updateVillage(dt); }
+function simulate(dt) { time += dt; updatePlayer(dt); moveFriends(dt); updateVillage(dt); }
 function tick(dt) {
   simulate(dt); for (const a of actors) animate(a, dt, time);
   updateProps(dt, time); updateClock(dt, time); updateAnimals(dt, time); updateCamera(dt); cullCrowd(); cullSmall(dt); drawSteam(); updateFest(dt, time); updateSky(dt, time, camera.position); updateLights(dt, time); renderer.shadowMap.autoUpdate = !lite; if (lite && (odd = !odd)) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); updateTags(); refreshInspector(); updateHud(dt);
@@ -297,7 +312,7 @@ function tick(dt) {
 function frame() { requestAnimationFrame(frame); const raw = clock.getDelta(); tuneQuality(raw); tick(Math.min(raw, 0.05)); }
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
-unflicker(scene); bakeStatics(); markTime(vclock.live ? 'live' : ''); updateCamera(1); blendSky(hourOf(villageNow()), false);
-if (DEBUG) window.__v = { BEASTS, BIRDS, OWL, skein, startShow, flySleigh, launch, show12, FW, fwPts, crumbs, banner, THREE, tick, scene, camera, renderer, cam, actors, npcs, player, SOLIDS, SPOTS, SEATS, badPlaces, simStats, clearance, segClear, snapGoal, findPath, goTo, simulate, seedRandom, village, cafe, seek, SLED, BODY_R, NAV_R, groundY, reach, cost, GN, posX, posZ, setVillageTime, useRealTime, villageNow, weather, mode, fest, fam, lightPool, coplanarPairs, setGear, book, ACTS, BEDS, CLOCK, trailAt, terrainY, slopeAt, POSES, updateSky, say, setFollow, goSit, playerGo, toggleSit, updateCamera, animate, LIGHT_SPOTS, ROOFS, onRoad, CAST, HIDES, perform, freeAll, get time() { return time; } };
+unflicker(scene); bakeStatics(); startNet(); markTime(vclock.live ? 'live' : ''); updateCamera(1); blendSky(hourOf(villageNow()), false);
+if (DEBUG) window.__v = { BEASTS, BIRDS, OWL, skein, startShow, flySleigh, launch, show12, FW, fwPts, crumbs, banner, THREE, tick, scene, camera, renderer, cam, actors, npcs, player, SOLIDS, SPOTS, SEATS, badPlaces, simStats, clearance, segClear, snapGoal, findPath, goTo, simulate, seedRandom, village, cafe, seek, SLED, BODY_R, NAV_R, groundY, reach, cost, GN, posX, posZ, setVillageTime, useRealTime, villageNow, weather, mode, fest, fam, net, play, music, SONGS, TRACKS, makeSynth, LITTER, BINS, choices, act, errand, emote, DO, vclock, TABLES, STALLS, keys, lightPool, coplanarPairs, setGear, book, ACTS, BEDS, CLOCK, trailAt, terrainY, slopeAt, POSES, updateSky, say, setFollow, goSit, playerGo, toggleSit, updateCamera, animate, LIGHT_SPOTS, ROOFS, onRoad, CAST, HIDES, perform, freeAll, get time() { return time; } };
 if (!new URLSearchParams(location.search).has('noloop')) frame();
 $('boot').classList.add('done'); setTimeout(() => $('boot').remove(), 700); window.__villageReady = true;

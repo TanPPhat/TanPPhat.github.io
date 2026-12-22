@@ -51,6 +51,7 @@ const lineGeo = new THREE.BoxGeometry(0.23, 0.003, 0.012);
 const PROPS = {
   cup: k => { const s = new Sculpt().add(cyl(0.115, 0.09, 0.22), 0xd92d2d, 0, 0.03, 0.12).add(cyl(0.1, 0.1, 0.02), 0x4a2412, 0, 0.136, 0.12).ball(0.035, 0.025, 0.035, 0xffffff, 0.03, 0.15, 0.13).ball(0.03, 0.022, 0.03, 0xffffff, -0.035, 0.15, 0.1).add(new THREE.TorusGeometry(0.06, 0.018, 6, 12), 0xd92d2d, 0.12, 0.03, 0.09, { ry: 0.6 }); return [[k.R.hand, s, null, 'R']]; },
   empty: k => [[k.R.hand, new Sculpt().add(cyl(0.115, 0.09, 0.22), 0xf6ead0, 0, 0.03, 0.12).add(cyl(0.09, 0.09, 0.02), 0xcbb890, 0, 0.134, 0.12), null, 'R']],
+  wrap: k => [[k.R.hand, new Sculpt().ball(0.08, 0.07, 0.08, 0xf1ead8, 0, 0.03, 0.08).box(0.12, 0.05, 0.1, 0xe2d6bb, 0.02, 0.06, 0.07, 0.02, { rz: 0.5, rx: 0.4 }).box(0.05, 0.03, 0.09, 0xc62f2f, -0.02, 0.09, 0.09, 0.01, { rz: -0.4 }), null, 'R']],
   letter: k => [[k.R.hand, new Sculpt().box(0.36, 0.24, 0.03, 0xfaf3e2, -0.02, 0.08, 0.1, 0.01, { rx: -0.35 }).ball(0.035, 0.035, 0.02, 0xc62f2f, -0.02, 0.09, 0.118), null, 'R']],
   card: k => [[k.R.hand, new Sculpt().box(0.3, 0.19, 0.02, 0x7fd0ff, -0.02, 0.08, 0.1, 0.01, { rx: -0.35 }).box(0.08, 0.1, 0.022, 0xfaf3e2, -0.1, 0.085, 0.108, 0.01, { rx: -0.35 }), null, 'R']],
   cloth: k => [[k.R.hand, new Sculpt().box(0.3, 0.05, 0.24, 0x5fc0ee, 0, -0.08, 0.04, 0.02), null, 'R']],
@@ -143,6 +144,9 @@ const POSES = {
   crouch(a, t) { P.y = 0.56; legTo('l', 0.58, 0.2); legTo('r', 0.58, -0.08); P.tx = 0.4; P.hx = -0.25; const p = Math.max(0, Math.sin(t * 0.8)); P.tz = p * 0.28; P.hy = p * 0.4 - 0.1; armL(-0.9, -1.0); armR(-0.9, -1.0); },
   cover(a, t) { stand(1.03); P.tx = 0.14; P.hx = 0.22; armL(-1.75, -1.75, -0.22); armR(-1.75, -1.75, -0.22); P.tz = Math.sin(t * 2) * 0.03; },
   pat(a, t) { P.y = 0.8; legTo('l', 0.82, 0.18); legTo('r', 0.82, -0.12); P.tx = 0.38; armL(-1.15 + Math.sin(t * 5) * 0.2, -0.35, 0.12); armR(-1.15 - Math.sin(t * 5) * 0.2, -0.35, 0.12); },
+  sing(a, t) { const s = Math.sin(t * 1.9 + a.seed); stand(1.045); P.tz = s * 0.06; P.hz = -s * 0.07; P.hx = -0.1 + Math.sin(t * 3.8) * 0.05; armL(-0.62, -1.5, -0.02, 0.62); armR(-0.62, -1.5, -0.02, 0.62); },
+  clap(a, t) { stand(1.045 + Math.abs(Math.sin(t * 6)) * 0.012); handR(HAND.clap); handL(HAND.clap); const c = Math.max(0, Math.sin(t * 12)) * 0.22; P.rf -= c; P.lf -= c; P.hx = -0.06; P.tz = Math.sin(t * 3) * 0.03; },
+  rub(a, t) { stand(1.04); const s = Math.sin(t * 7) * 0.08; handR(HAND.clap); handL(HAND.clap); P.re += s; P.le -= s; P.hx = 0.14; P.hz = Math.sin(t * 0.9) * 0.05; P.tx = 0.06; },
   photo(a, t) { stand(1.03, 0.1, -0.08); P.tx = -0.06; P.hx = -0.1; handR(HAND.phone); handL(mixH(HAND.phone, HAND.pick, 0.25)); P.gt = -0.12 + Math.sin(t * 1.3) * 0.04; },
   sit(a, t) { sitLegs(); armL(-0.45, -0.6, 0.02); armR(-0.45, -0.6, 0.02); P.hy = Math.sin(t * 0.4 + a.seed) * 0.35; },
   sip(a, t) { sitLegs(); const u = pulse(t, 7.5); handR(mixH(HAND.chest, HAND.mouth, u)); P.gt = -0.62 * u; armL(-0.55, -0.7, 0.02); P.hx = -u * 0.12; P.hy = Math.sin(t * 0.37 + a.seed) * 0.35 * (1 - u); P.tx = 0.03; },

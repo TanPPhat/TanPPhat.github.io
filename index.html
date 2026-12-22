@@ -4,17 +4,17 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>TanPPhat — Làng Giáng Sinh 3D</title>
-<meta name="description" content="Làng Giáng Sinh 3D của TanPPhat: 14 khu, 26 cư dân và thú rừng sống theo giờ thật. Leo núi ngắm cảnh, trượt băng, ăn tối cùng gia đình, đúng 0 giờ 25/12 có pháo hoa." />
+<meta name="description" content="Làng Giáng Sinh 3D của TanPPhat: 14 khu, 26 cư dân và thú rừng sống theo giờ thật. Mua cacao, trượt băng, leo núi ngắm cảnh, rủ bạn bè vào chung phòng xem pháo hoa đúng 0 giờ 25/12." />
 <meta name="theme-color" content="#0b1430" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="TanPPhat — Làng Giáng Sinh 3D" />
-<meta property="og:description" content="Ngôi làng tuyết 14 khu với 26 cư dân, thú rừng, tháp đồng hồ chạy giờ thật và pháo hoa đúng đêm Giáng Sinh." />
+<meta property="og:description" content="Ngôi làng tuyết 14 khu với 26 cư dân, thú rừng, tháp đồng hồ chạy giờ thật. Rủ bạn bè vào chung một phòng ngắm pháo hoa đêm Giáng Sinh." />
 <meta property="og:url" content="https://tanpphat.github.io/" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🎄</text></svg>" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'; document.dispatchEvent(new Event('fontcss'))" />
-<link rel="stylesheet" href="css/style.css?v=4" />
+<link rel="stylesheet" href="css/style.css?v=5" />
 </head>
 <body>
 
@@ -29,12 +29,13 @@
     <div>
       <div class="brand-title">Làng Giáng Sinh — TanPPhat</div>
       <div class="brand-sub"><b id="hud-clock">--:--</b> · <span id="hud-left">14 khu, 26 cư dân</span></div>
+      <div class="brand-sub" id="hud-place">📍 Quảng Trường</div>
     </div>
   </div>
   <div class="panel hint">
-    <b>WASD / click đất</b> đi, <b>Shift</b> chạy<br>
-    <b>Kéo chuột</b> xoay, <b>cuộn</b> zoom<br>
-    <b>E / click ghế</b> ngồi hoặc đứng dậy
+    <b>WASD / bấm đất</b> đi, <b>Shift</b> chạy, <b>kéo chuột</b> xoay<br>
+    <b>E</b>, <b>F</b> làm việc hiện ở dưới, <b>1-8</b> biểu cảm<br>
+    <b>H</b> ẩn hết bảng, chỉ ngắm cảnh
   </div>
 </div>
 
@@ -45,24 +46,66 @@
     <button class="btn" id="btn-time-sunset" title="Hoàng hôn">🌅 <span class="txt">Hoàng Hôn</span></button>
     <button class="btn" id="btn-time-aurora" title="Đêm có cực quang">🌌 <span class="txt">Cực Quang</span></button>
     <button class="btn" id="btn-time-noel" title="Xem trước phút giao thừa Giáng Sinh và pháo hoa">🎆 <span class="txt">Đêm Noel</span></button>
+    <button class="btn" id="btn-audio" title="Bật hoặc tắt nhạc">🔇 <span class="txt">Nhạc Noel</span></button>
+    <button class="btn" id="btn-next" title="Bài khác" aria-label="Bài khác" hidden>⏭️</button>
+    <button class="btn" id="btn-gear" title="Mua cacao, mượn giày trượt, biểu cảm…" aria-expanded="false">🎒 Làm gì?</button>
+    <button class="btn" id="btn-room" title="Mở phòng, rủ bạn bè vào cùng" aria-expanded="false">👥 <span class="txt">Chơi chung</span></button>
+    <button class="btn" id="btn-set" title="Tên, độ nét, camera" aria-label="Cài đặt" aria-expanded="false">⚙️</button>
+    <button class="btn" id="btn-bare" title="Ẩn hết bảng, chỉ ngắm cảnh (H)" aria-label="Ẩn hoặc hiện bảng">🙈</button>
+  </div>
+  <div class="pop panel" id="gear-panel">
+    <div class="pop-title">Biểu cảm</div>
+    <div class="emotes" id="emotes"></div>
+    <div class="pop-title">Đi làm gì đây?</div>
+    <div class="pop-grid">
+      <button class="btn" data-do="cocoa">☕ Mua ly cacao</button>
+      <button class="btn" data-do="snack">🌰 Mua đồ ăn vặt</button>
+      <button class="btn" data-do="skates">⛸️ Đi trượt băng</button>
+      <button class="btn" data-do="skis">🎿 Đi trượt tuyết</button>
+      <button class="btn" data-do="rod">🎣 Đi câu cá</button>
+      <button class="btn" data-do="eat">🍗 Ăn tối ở sảnh</button>
+      <button class="btn" data-do="candle">🕯️ Thắp nến ước</button>
+      <button class="btn" data-do="book">📖 Mượn sách đọc</button>
+      <button class="btn" data-do="mail">💌 Gửi thiệp Noel</button>
+      <button class="btn" data-do="deer">🦌 Cho nai ăn</button>
+      <button class="btn" data-do="seek">🙈 Trốn tìm với Tín</button>
+      <button class="btn" data-do="arcade">🎮 Chơi arcade</button>
+      <button class="btn" data-do="lantern">🏮 Xách đèn lồng</button>
+      <button class="btn" data-do="back">↩️ Trả đồ đang cầm</button>
+    </div>
+  </div>
+  <div class="pop panel" id="room-panel">
+    <div class="pop-title">Chơi chung với bạn bè <span id="room-count"></span></div>
+    <div id="room-out">
+      <label class="field" for="room-name">Tên của bạn</label>
+      <input id="room-name" maxlength="16" autocomplete="off" placeholder="Ví dụ: Minh" />
+      <div class="field">Màu áo</div>
+      <div class="coats" id="room-coats"></div>
+      <div class="row"><button class="btn active" id="room-join" hidden>🚪 Vào phòng</button><button class="btn active" id="room-new">🎄 Mở phòng mới</button></div>
+      <p class="fine">Mở phòng rồi gửi link cho bạn bè, tối đa 12 người. Các máy nối thẳng với nhau nên người trong phòng có thể thấy địa chỉ IP của nhau, chỉ mời người quen nha.</p>
+    </div>
+    <div id="room-wait" hidden><div class="row"><button class="btn" id="room-stop">Dừng</button></div></div>
+    <div id="room-in" hidden>
+      <div class="row"><input id="room-link" readonly aria-label="Link phòng" /><button class="btn active" id="room-copy">📋 Chép link</button></div>
+      <div class="people" id="room-list"></div>
+      <div class="log" id="room-log" aria-live="polite"></div>
+      <form class="row" id="chat-form"><input id="chat-in" maxlength="80" autocomplete="off" placeholder="Nói gì đó…" aria-label="Lời nhắn" /><button class="btn">Gửi</button></form>
+      <div class="row"><button class="btn" id="room-leave">Rời phòng</button></div>
+    </div>
+    <p class="note" id="room-note" role="status"></p>
+  </div>
+  <div class="pop panel" id="set-panel">
+    <button class="btn" id="btn-names" title="Khi nào hiện tên và lời thoại">🏷️ <span class="txt">Tên: Khi lại gần</span></button>
     <button class="btn active" id="btn-follow" title="Camera đi theo nhân vật">🎥 <span class="txt">Theo dõi</span></button>
     <button class="btn" id="btn-quality" title="Đổi độ nét: Tự động, Siêu nét, Nhẹ máy">🖥️ <span class="txt">Nét: Tự động</span></button>
-    <button class="btn" id="btn-audio" title="Bật hoặc tắt nhạc">🔇 <span class="txt">Nhạc: Lo-Fi</span></button>
-    <button class="btn" id="btn-gear" title="Mở danh sách đồ dùng">🎒 Đồ dùng</button>
-  </div>
-  <div class="gear-panel" id="gear-panel">
-    <button class="btn equipped" data-gear="none">🖐️ Tay không</button>
-    <button class="btn" data-gear="cocoa">☕ Ly cacao nóng</button>
-    <button class="btn" data-gear="skates">⛸️ Giày trượt băng</button>
-    <button class="btn" data-gear="skis">🎿 Ván &amp; gậy trượt</button>
-    <button class="btn" data-gear="rod">🎣 Cần câu cá</button>
-    <button class="btn" data-gear="candle">🕯️ Nến ước nguyện</button>
-    <button class="btn" data-gear="lantern">🏮 Đèn lồng</button>
-    <button class="btn" data-gear="nuts">🌰 Hạt dẻ nóng</button>
-    <button class="btn" data-gear="book">📖 Sách Library</button>
-    <button class="btn" id="btn-sit">🪑 Ngồi ghế (E)</button>
   </div>
 </div>
+
+<div id="prompt">
+  <div id="act-note"></div>
+  <div class="acts"><button id="act-e" hidden><kbd>E</kbd><span></span></button><button id="act-f" hidden><kbd>F</kbd><span></span></button></div>
+</div>
+<div id="flash"></div>
 
 <div id="inspector" class="panel">
   <div class="insp-head">
@@ -99,13 +142,13 @@
 <script>
 // Nạp từng file trong js/ theo thứ tự. Mỗi file nhỏ, trình duyệt nhớ lại được, sửa khu nào chỉ tải lại file khu đó.
 (function () {
-  var files = ['01-core', '02-sky', '03-build', '04-districts', '05-mountain', '06-town', '07-forest', '08-nav', '09-people', '10-life', '11-family', '12-spawn', '13-animals', '14-fireworks', '20-app'];
+  var files = ['01-core', '02-sky', '03-build', '04-districts', '05-mountain', '06-town', '07-forest', '08-nav', '09-people', '10-life', '11-family', '12-spawn', '13-animals', '14-fireworks', '15-talk', '16-music', '17-play', '18-net', '20-app'];
   var bar = document.getElementById('boot-bar'), msg = document.getElementById('boot-msg'), i = 0;
   function fail(name) { msg.textContent = 'Thiếu hoặc lỗi file js/' + name + '.js. Nhớ tải lên đủ thư mục js/ và css/ rồi mở lại trang.'; }
   window.addEventListener('error', function (e) { if (!window.__villageReady && !window.__villageStop && e.message && msg && msg.isConnected) msg.textContent = 'Có lỗi khi dựng làng: ' + e.message; });
   function next() {
     bar.style.width = Math.round(i / files.length * 100) + '%'; if (i >= files.length || window.__villageStop) return;
-    var s = document.createElement('script'), name = files[i++]; s.src = 'js/' + name + '.js?v=4'; s.onload = next; s.onerror = function () { fail(name); }; document.body.appendChild(s);
+    var s = document.createElement('script'), name = files[i++]; s.src = 'js/' + name + '.js?v=5'; s.onload = next; s.onerror = function () { fail(name); }; document.body.appendChild(s);
   }
   next();
 })();

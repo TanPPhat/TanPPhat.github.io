@@ -6,17 +6,9 @@ for (const n of npcs) n.script = (n.brain || villager)(n);
 const chats = [];
 const QUIET = { none: 1, cup: 1, book: 1, letter: 1, card: 1, clip: 1, lantern: 1, nuts: 1, ginger: 1, bun: 1 };
 const indoors = a => ROOFS.some(r => !r.open && a.x > r.x0 - 1.5 && a.x < r.x1 + 1.5 && a.z > r.z0 - 1.5 && a.z < r.z1 + 1.5);
-function chatLines(a, b) {
-  if (a.name === 'Bảo Vệ AutoMod' || b.name === 'Bảo Vệ AutoMod') { const g = a.name === 'Bảo Vệ AutoMod' ? a : b, o = g === a ? b : a; if (!o.hasId) return [[g, 'Bạn mới tới à? Qua Quầy Nhận Phòng làm thẻ ID trước nha.'], [o, 'Dạ, mình đang ' + o.txt + ' nè!']]; return [[g, `Chào ${o.name}, tối nay đi đâu đó?`], [o, `Mình ${o.txt}.`], [g, pick(['Đường trơn, đi cẩn thận nha!', 'Vui vẻ nha, có gì cứ gọi.'])]]; }
-  return pick([
-    [[a, `Chào ${b.name}! Đi đâu đó?`], [b, `Mình ${b.txt}. Còn bạn?`], [a, `Mình thì ${a.txt}. Lát gặp nha!`]],
-    [[a, 'Lạnh ghê ha!'], [b, `Ừ, nên mình ${b.txt} đây.`], [a, 'Nghe được đó, lát mình ghé.']],
-    [[a, `${b.name} ơi, tối nay ra sân khấu không?`], [b, `Để mình ${b.txt} xong đã nha.`], [a, 'Ok, hẹn ở lò sưởi!']]
-  ]);
-}
 let chatScan = 0;
 function updateChats(dt) {
-  for (let i = chats.length - 1; i >= 0; i--) { const c = chats[i]; c.t -= dt; if (c.t > 0) continue; c.k++; if (c.k >= c.lines.length) { [c.a, c.b].forEach(o => { o.chat = null; o.chatCd = between(35, 70); o.pose = 'walk'; o.lookAt = null; if (o.nav) { o.nav.best = 1e9; o.nav.idle = 0; } }); chats.splice(i, 1); continue; } const [who, text] = c.lines[c.k]; c.who = who; c.t = 1.5 + text.length * 0.045; say(who, text, c.t - 0.2); }
+  for (let i = chats.length - 1; i >= 0; i--) { const c = chats[i]; c.t -= dt; if (c.fest && (fest.show || fest.cheer > 0)) c.k = 99; else if (c.t > 0) continue; c.k++; if (c.k >= c.lines.length) { [c.a, c.b].forEach(o => { o.chat = null; o.chatCd = c.fest ? between(14, 30) : between(35, 70); o.pose = o.nav ? 'walk' : o.was || 'idle'; o.was = ''; o.lookAt = null; if (o.nav) { o.nav.best = 1e9; o.nav.idle = 0; } }); chats.splice(i, 1); continue; } const [who, text] = c.lines[c.k]; c.who = who; c.t = 1.5 + text.length * 0.045; say(who, text, c.t - 0.2); }
   chatScan -= dt; if (chatScan > 0) return; chatScan = 0.5; const free = npcs.filter(n => n.txt && n.nav && !n.nav.failed && !n.chat && n.chatCd <= 0 && QUIET[n.gear] && !n.anchored && !indoors(n));
   for (let i = 0; i < free.length; i++) for (let k = i + 1; k < free.length; k++) { const a = free[i], b = free[k]; if (dist2D(a, b) > 2.5 || !segClear(a.x, a.z, b.x, b.z, 0.1)) continue; const c = { a, b, lines: chatLines(a, b), k: -1, t: 0, who: a }; a.chat = b.chat = c; chats.push(c); return; }
 }
@@ -26,19 +18,39 @@ npcs[2].txt = 'tuần tra quanh làng';
 function* festive(n) {
   n.fest = true; if (n.seat) yield* standUp(n); freeAll(n); setGear(n, 'none'); n.txt = 'ra quảng trường đón Giáng Sinh'; const own = n.name === 'Tín' ? LOOKOUT : FEST_SPOTS, near = own.filter(q => !q.by).sort((a, b) => dist2D(a, n) - dist2D(b, n)), p = near.length ? near[Math.floor(rnd() * Math.min(3, near.length))] : null; if (p) { p.by = n; n.booked.push(p); }
   n.status = 'ra xem pháo hoa Giáng Sinh 🎆'; if (p && !(yield* walk(n, p, Math.max(n.pace * 1.35, 2.6)))) yield* walk(n, p); n.status = 'đón Giáng Sinh cùng cả làng 🎄'; let said = false;
-  while (fest.gather) { n.pose = fest.cheer > 0 ? 'cheer' : fest.show ? 'watch' : 'idle'; if (fest.cheer > 0 && !said) { said = true; say(n, pick(['Giáng Sinh an lành!', 'Merry Christmas!', 'Đẹp quá trời!', 'Woaaa!']), 3.6); } if (fest.show && !n.speech && rnd() < n.dt * 0.012) say(n, pick(['Trái đó hình trái tim kìa!', 'Đẹp ghê!', 'Bự quá!', 'Ước gì đêm nào cũng vầy.']), 2.6); const c = p || PLAZA; face(n, c.fx === undefined ? 0 : c.fx, c.fz === undefined ? -40 : c.fz, n.dt); yield; }
-  freeAll(n); n.fest = false; n.pose = 'idle'; yield* hold(n, between(0.5, 6)); n.script = (n.brain || villager)(n); yield;
+  const sky = p ? front(p) : { x: 0, z: -40 };
+  while (fest.gather) {
+    if (!fest.show && !fest.cheer) { yield* mingle(n, own, sky, () => fest.show || !fest.gather); continue; } if (n.gear !== 'none') setGear(n, 'none');
+    n.pose = fest.cheer > 0 ? 'cheer' : 'watch'; n.status = 'xem pháo hoa 🎆'; if (fest.cheer > 0 && !said) { said = true; say(n, voice(n, 'cheer'), 3.6); } if (fest.show && !n.speech && rnd() < n.dt * 0.012) say(n, voice(n, 'fireworks'), 2.6); face(n, sky.x, sky.z, n.dt); yield;
+  }
+  // the show is over: hugs, carols, dancing, photos; people drift off one by one, then an ordinary (but late and merry) evening goes on
+  const stay = simTime + between(25, 150); n.status = 'vui Giáng Sinh ở quảng trường 🎄'; yield* mingle(n, own, sky, () => simTime > stay); setGear(n, 'none'); if (!n.speech) say(n, voice(n, 'after'), 3); yield* hold(n, 1.2, 'clap', { at: TREE });
+  freeAll(n); n.fest = false; n.party = simTime + 900; n.toured = true; n.pose = 'idle'; yield* hold(n, between(0.5, 3)); n.script = (n.brain || villager)(n); yield;
 }
-function callVillage() { for (const n of npcs) if (!n.fest && !n.chat && (!n.anchored || n.seat) && n.gear !== 'skis' && n.gear !== 'skates' && n.pose !== 'lie' && n.name !== 'Barista') { if (fam.n.includes(n)) { fam.n.splice(fam.n.indexOf(n), 1); n.atTable = false; } n.script = festive(n); } }
+// What people do while they wait for midnight and once the sky is quiet again: never just stand there
+function* mingle(n, spots, at, stop) {
+  let last = ''; while (!stop()) {
+    if (rnd() < 0.3 && !n.anchored) { // wander over to somebody else's corner of the square
+      const free = spots.filter(q => !q.by && dist2D(q, n) < 14); if (free.length) { const q = pick(free); freeAllBut(n); q.by = n; n.booked.push(q); setGear(n, 'none'); if (yield* walk(n, q)) at = front(q); if (stop()) return; }
+    }
+    const o = n.chatCd <= 0 && npcs.filter(q => q !== n && q.fest && !q.chat && !q.nav && !q.anchored && q.chatCd <= 0 && dist2D(q, n) < 4.2 && (q.gear === 'none' || QUIET[q.gear])).sort((a, b) => dist2D(a, n) - dist2D(b, n))[0];
+    if (o) { const c = { a: n, b: o, lines: chatLines(n, o, true), k: -1, t: 0, who: n, fest: true }; n.chat = o.chat = c; n.was = o.was = ''; if (o.pose !== 'idle') o.was = o.pose; chats.push(c); yield; continue; }
+    const w = n.baby ? ['clap', 'dance', 'look'] : n.kid ? ['dance', 'throw', 'clap', 'sing', 'look'] : ['cup', 'cup', 'sing', 'photo', 'clap', 'dance', 'rub', 'look'], k = pick(w.filter(q => q !== last)); last = k;
+    if (k === 'cup') { setGear(n, 'cup'); yield* hold(n, between(9, 16), 'drink', { at, until: stop }); setGear(n, 'none'); }
+    else if (k === 'photo') { setGear(n, 'phone'); yield* hold(n, between(3, 6), 'photo', { at: rnd() < 0.6 ? TREE : at, until: stop }); setGear(n, 'none'); }
+    else if (k === 'throw') { const foe = npcs.find(q => q !== n && q.kid && !q.baby && q.fest && dist2D(q, n) < 12), to = foe || TREE; yield* hold(n, 1, 'pat', { at: to, until: stop }); setGear(n, 'snowball'); let t = 0, gone = false; while (t < 0.85) { t += n.dt; n.throwK = t < 0.4 ? 0 : (t - 0.4) / 0.3; n.pose = 'throwing'; face(n, to.x, to.z, n.dt); if (t > 0.55 && !gone) { gone = true; setGear(n, 'none'); throwSnow(n, foe || { x: n.x + Math.sin(n.yaw) * 5, z: n.z + Math.cos(n.yaw) * 5 }, foe); } yield; } n.throwK = 0; }
+    else { if (k === 'sing' && !n.speech) say(n, voice(n, 'sing'), 3); yield* hold(n, k === 'look' ? between(2, 4) : between(7, 14), k, { at: k === 'sing' || k === 'dance' ? TREE : at, until: stop }); }
+  }
+}
+function callVillage() { for (const n of npcs) if (!n.fest && simTime > (n.callAt || 0) && !n.chat && (!n.anchored || n.seat) && n.gear !== 'skis' && n.gear !== 'skates' && n.pose !== 'lie' && n.name !== 'Barista') { if (fam.n.includes(n)) { fam.n.splice(fam.n.indexOf(n), 1); n.atTable = false; } n.script = festive(n); } }
 
-const HELLO = { Barista: 'Mời bạn vào làm ly cacao nóng!', 'Nhân Viên Dọn': 'Sàn mới lau, coi chừng trơn nha!', 'Bảo Vệ AutoMod': 'Chào TanPPhat, cổng vẫn an toàn!', 'Lễ Tân ID': 'Chào TanPPhat, cần gì cứ gọi mình!', 'Rùa-Bot': 'Coi chừng dằm gỗ nha!', Tín: 'Suỵt! Đừng chỉ chỗ mình trốn!', 'Bếp Trưởng': 'Đói chưa? Lấy khay đi, súp mới nấu đó!', 'Cô Hạt Dẻ': 'Hạt dẻ nóng không TanPPhat?', 'Chú Xúc Xích': 'Xúc xích nóng hổi đây!', 'Ông Nội': 'À, chủ làng ghé chơi hả con?', 'Bà Nội': 'Lạnh vầy mà không quàng khăn hả con?', Bin: 'Anh TanPPhat chơi ném tuyết không?', 'Bé Na': 'A! A!' };
 function updateVillage(dt) {
   simTime += dt; tow.u = (tow.u + dt * 3 / (tow.len * 2)) % 1; tow.bars.forEach((b, i) => { b.u = (tow.u + i / tow.n) % 1; });
   updateChats(dt); updateFamily(dt); updateBalls(dt); if (fest.gather) callVillage(); for (let i = crumbs.length - 1; i >= 0; i--) if ((crumbs[i].t -= dt) <= 0) crumbs.splice(i, 1);
   for (const n of npcs) {
     n.dt = dt; if (n.speechT > 0 && (n.speechT -= dt) <= 0) n.speech = ''; if (n.lookT > 0 && (n.lookT -= dt) <= 0) n.lookAt = null; n.chatCd -= dt; n.helloCd -= dt; n.cold = clamp(n.cold + (indoors(n) ? -0.01 : 0.0035) * dt, 0, 1.5); n.tired = clamp(n.tired + (n.seat || n.pose === 'lie' ? 0 : 0.0026) * dt, 0, 1.5); n.hungry = clamp(n.hungry + 0.0028 * dt, 0, 1.5);
     if (n.chat) { const o = n.chat.a === n ? n.chat.b : n.chat.a; face(n, o.x, o.z, dt); n.pose = n.chat.who === n ? 'talk' : 'listen'; } else if (n.script.next().done) n.script = (n.brain || villager)(n);
-    if (n.helloCd <= 0 && !n.chat && n.pose !== 'lie' && n.pose !== 'pray' && n.pose !== 'ski' && n.pose !== 'cover' && dist2D(n, player) < 3.2) { n.helloCd = between(50, 90); n.lookAt = player; n.lookT = 3; if (n.pose !== 'crouch') n.wave = 1.5; if (!n.speech) say(n, HELLO[n.name] || pick(['Chào TanPPhat!', 'Ủa TanPPhat, dạo này sao rồi?', 'Hello chủ làng!']), 2.6); }
+    if (n.helloCd <= 0 && !n.chat && n.pose !== 'lie' && n.pose !== 'pray' && n.pose !== 'ski' && n.pose !== 'cover' && dist2D(n, player) < 3.2) { n.helloCd = between(50, 90); n.lookAt = player; n.lookT = 3; if (n.pose !== 'crouch') n.wave = 1.5; if (!n.speech) say(n, hello(n), 2.8); }
   }
   for (const a of actors) walkActor(a, dt); separate();
 }

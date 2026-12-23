@@ -18,7 +18,8 @@ const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [-1, 1
 
 function buildNav() {
   for (let k = 0; k < GN; k++) for (let i = 0; i < GN; i++) {
-    const x = posX(i), z = posZ(k), c = clearance(x, z), t = z < -48 ? trailAt(x, z) : null, onTrail = t && t.d < t.half - 0.2; let v = 0;
+    const x = posX(i), z = posZ(k), rd = railD(x, z); if (rd > -3 || seaD(x, z) > 0.2) { if (!(rd < -2 && PLATFORMS.some(p => Math.abs(x - p.cx) < p.hw - 0.1 && Math.abs(z - p.cz) < p.hd - 0.1))) { steep[k * GN + i] = 1; continue; } } // no walking on the sea or across the railway, only on what is built there
+    const c = clearance(x, z), t = z < -48 ? trailAt(x, z) : null, onTrail = t && t.d < t.half - 0.2; let v = 0;
     if (!onTrail && slopeAt(x, z) > MAX_SLOPE) steep[k * GN + i] = 1;
     else if (c >= NAV_R) {
       v = onRoad(x, z) || onPlaza(x, z) || onTrail ? 1 : 1.75;
@@ -174,13 +175,14 @@ function walkActor(a, dt) {
       }
       if (a.nav && !nav.failed) {
         const wp = nav.path[nav.i], dir = Math.atan2(wp.x - a.x, wp.z - a.z), turn = Math.abs(wrapAngle(dir - a.yaw)), dd = dist2D(a, wp);
-        let v = nav.speed * clamp(1.15 - turn / 2.4, 0.2, 1); if (nav.i === nav.path.length - 1) v = Math.min(v, 0.7 + dd * 3); const s = steer(a, dir, v); const sv = Math.min(s.v, dd / Math.max(dt, 0.001)); tvx = Math.sin(s.dir) * sv; tvz = Math.cos(s.dir) * sv;
+        let v = nav.speed * clamp(1.15 - turn / 2.4, 0.2, 1) * (a.isPlayer ? climbing(a, Math.sin(dir), Math.cos(dir)) : 1); if (nav.i === nav.path.length - 1) v = Math.min(v, 0.7 + dd * 3); const s = steer(a, dir, v); const sv = Math.min(s.v, dd / Math.max(dt, 0.001)); tvx = Math.sin(s.dir) * sv; tvz = Math.cos(s.dir) * sv;
       }
     }
   }
   if (a.drive) { tvx = a.drive.x; tvz = a.drive.z; } // keyboard
   const grip = a.grip || 11, slip = a.slip; a.slip = false; if (!slip) { a.vx = damp(a.vx, tvx, grip, dt); a.vz = damp(a.vz, tvz, grip, dt); } if (Math.abs(a.vx) + Math.abs(a.vz) < 0.02) a.vx = a.vz = 0;
   const high = a.fly ? a.h - groundY(a.x, a.z) : 0, p = resolveSolids(a.x + a.vx * dt, a.z + a.vz * dt, BODY_R, high); if (RAMPS.length && a.x > 60 && Math.max(0, rampAt(p.x + Math.sign(a.vx) * 0.34, p.z + Math.sign(a.vz) * 0.34)) - Math.max(0, rampAt(a.x, a.z)) - high > 0.46) { p.x = a.x; p.z = a.z; } // the back and the sides of a ramp are a wall
+  if (KICKS.length && a.z < -20 && a.x > 40 && kickAt(p.x + Math.sign(a.vx) * 0.3, p.z + Math.sign(a.vz) * 0.3) - kickAt(a.x, a.z) - high > 0.5) { p.x = a.x; p.z = a.z; }
    if (steep[keyAt(p.x, p.z)] && !steep[keyAt(a.x, a.z)]) { if (!steep[keyAt(p.x, a.z)]) p.z = a.z; else { p.x = a.x; if (steep[keyAt(a.x, p.z)]) p.z = a.z; } } // nobody walks up a cliff
   const mx = p.x - a.x, mz = p.z - a.z, moved = Math.hypot(mx, mz); a.x = p.x; a.z = p.z;
   a.sp = damp(a.sp, dt > 0 ? moved / dt : 0, 14, dt); a.walked = a.aim !== undefined && mx * Math.sin(a.yaw) + mz * Math.cos(a.yaw) < -moved * 0.3 ? -moved : moved; // stepping backwards

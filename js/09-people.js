@@ -208,8 +208,8 @@ function holdRod(a, r, pose, t) {
 }
 function placeBody(a, dt) { // where the body stands; people nobody can see get only this, their joints wait
   const r = a.rig, size = r.size;
-  const gy = a.floor !== undefined && a.floor !== null ? a.floor : groundY(a.x, a.z); a.y = a.y === undefined ? gy : a.fly ? a.h : damp(a.y, gy, a.gear === 'skates' ? 60 : a.anchored ? 22 : 13, dt); a.perch = damp(a.perch || 0, a.seat && a.anchored ? 0.7 * (1 - size) : 0, 9, dt); // short legs dangle from a normal chair
-  r.root.position.set(a.x, a.y + (a.lift || 0) + a.perch, a.z); r.root.rotation.set(a.pitch || 0, a.yaw, 0);
+  const gy = a.floor !== undefined && a.floor !== null ? a.floor : groundY(a.x, a.z); a.y = a.y === undefined ? gy : a.fly || (a.gear === 'skates' || a.gear === 'skis') && !a.seat && (a.floor === undefined || a.floor === null) && a.h !== undefined ? a.h : damp(a.y, gy, a.anchored ? 22 : 13, dt); a.perch = damp(a.perch || 0, a.seat && a.anchored ? 0.7 * (1 - size) : 0, 9, dt); // short legs dangle from a normal chair
+  r.root.position.set(a.x, a.y + (a.lift || 0) + a.perch, a.z); r.root.rotation.set(a.pitch || 0, a.yaw, 0); if (a.isPlayer || a.isFriend) dressDeer(a, dt);
 }
 function animate(a, dt, t) {
   const r = a.rig, k = 1 - Math.exp(-(a.pose === 'walk' ? 24 : 9) * dt), T = t + a.seed * 10;

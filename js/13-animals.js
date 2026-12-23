@@ -67,7 +67,7 @@ const setOff = (a, x, z, v, then) => { a.go = { x, z }; a.vt = v; a.then = then 
 function roam(a, away, R = a.home.r) { // a reachable open spot near home, the farthest from danger if there is any
   let best = null, bs = -1e9; for (let i = 0; i < (away ? 18 : 6); i++) { const an = rnd() * TAU, d = Math.sqrt(rnd()) * R, x = a.home.x + Math.cos(an) * d, z = a.home.z + Math.sin(an) * d; if (clearance(x, z) < a.r || dist2D(a, { x, z }) < 1.2 || !segClear(a.x, a.z, x, z, a.r)) continue; const s = away ? Math.hypot(x - away.x, z - away.z) + (Math.sign((x - a.x) * (a.x - away.x) + (z - a.z) * (a.z - away.z))) * 4 : rnd(); if (s > bs) { bs = s; best = { x, z }; } } return best;
 }
-const nearestPerson = a => { let b = null, bd = 99; for (const p of actors) { const d = dist2D(a, p); if (d < bd) { bd = d; b = p; } } a.nd = bd; return b; };
+const nearestPerson = a => { let b = null, bd = 99; for (const p of actors) { if (p.hoof) continue; const d = dist2D(a, p); if (d < bd) { bd = d; b = p; } } a.nd = bd; return b; };
 const MOODS = ['look', 'stand', 'graze', 'eat', 'rest', 'sleep', 'sit'], beastState = a => [r2(a.x), r2(a.z), r2(wrapAngle(a.yaw)), Math.max(0, MOODS.indexOf(a.state)) + (a.happy ? 10 : 0) + (a.away ? 20 : 0), a.climb ? -r2(a.climb) : Math.round(a.v * 5) / 5];
 function showBeast(a, dt, t) { // in a friend's room: just show what the host's animals do
   const s = puppet(a, roomTime()); if (s) { a.state = MOODS[s[4] % 10] || 'look'; a.happy = s[4] % 20 >= 10; if (a.kind !== 'reindeer') a.away = s[4] >= 20; a.climb = s[5] < 0 ? -s[5] : 0; a.v = damp(a.v, Math.max(0, s[5]), 8, dt); }

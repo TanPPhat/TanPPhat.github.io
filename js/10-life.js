@@ -7,7 +7,7 @@
 // =========================================================
 const village = { mail: 3, gifts: 3 };
 const cafe = { line: [], orders: [] }, desk = { line: [], job: null }, seek = { by: null, found: false, spot: null, on: false };
-const fest = { gather: false, cheer: 0 }; // set by the Christmas show: villagers come to the square and look up
+const fest = { gather: false, cheer: 0, left: 1e9 }; // set by the Christmas show: villagers come to the square and look up
 const drop = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); };
 let simTime = 0, lastSki = -99;
 
@@ -39,7 +39,7 @@ function* slide(n, x, z, yaw, sec, pose) { // scripted move onto furniture, igno
   n.anchored = true; if (pose) n.pose = pose; const x0 = n.x, z0 = n.z, y0 = n.yaw, dy = wrapAngle(yaw - y0); let t = 0; while (t < sec) { t = Math.min(sec, t + n.dt); const k = smooth(t / sec); n.x = lerp(x0, x, k); n.z = lerp(z0, z, k); n.yaw = y0 + dy * k; yield; }
 }
 function* sitOn(n, seat, pose = 'sit') { if (!(yield* walk(n, seat.ap))) return false; if (seat.by && seat.by !== n) return false; n.seat = seat; yield* slide(n, seat.x, seat.z, seat.yaw, 0.75, pose); return true; }
-function* standUp(n) { const s = n.seat; n.pose = 'idle'; if (s) yield* slide(n, s.ap.x, s.ap.z, Math.atan2(s.ap.x - s.x, s.ap.z - s.z), 0.65); n.seat = null; n.anchored = false; }
+function* standUp(n) { const s = n.seat; if (n.ride) return yield* getOff(n); n.pose = 'idle'; if (s) yield* slide(n, s.ap.x, s.ap.z, Math.atan2(s.ap.x - s.x, s.ap.z - s.z), 0.65); n.seat = null; n.anchored = false; }
 const seller = S => npcs.find(q => q.name === (S.kind ? 'Chú Xúc Xích' : 'Cô Hạt Dẻ'));
 function* queue(n, line, slots) {
   if (line.length >= slots.length) return false; line.push(n); let at = -1;
@@ -56,7 +56,7 @@ const MAIL_STOPS = [
   ['Quầy Nhận Phòng', spot('mail-stop', -8.7, 30.4, -8.7, 29)], ['Library', spot('mail-stop', -47.7, -12.6, -49.5, -12.6)], ['Xưởng Rùa', spot('mail-stop', -3.6, -36.7, -3.6, -38)],
   ['Đền Nến Cổ', spot('mail-stop', -54, -41.4, -54, -44)], ['Gác Đĩa Than', spot('mail-stop', -24.5, -13.7, -24.5, -16)], ['Nhà Trọ AFK', spot('mail-stop', -41.6, 46.6, -44, 46.6)], ['Nhà Ông Bà', spot('mail-stop', -5.0, 43.0, -7, 43)], ['Nhà Ăn', spot('mail-stop', 12.4, -11.9, 12.4, -14)]
 ];
-const INSPECT = [['Sảnh Cacao', spot('inspect', -34.2, 7.2, -41, 8)], ['Library', spot('inspect', -51.2, -12, -54, -12)], ['xưởng', spot('inspect', -4.4, -39.6, -3, -44)], ['cổng', spot('inspect', 1.2, 31.4, 0, 28)], ['sân khấu', spot('inspect', 6.4, 7.6, 11, 4)], ['tháp đồng hồ', spot('inspect', 4.6, -11.9, 3.4, -18)], ['chợ', spot('inspect', 25.2, -9.6, 28.6, -13)]];
+const INSPECT = [['Sảnh Cacao', spot('inspect', -34.2, 7.2, -41, 8)], ['Library', spot('inspect', -51.2, -12, -54, -12)], ['xưởng', spot('inspect', -4.4, -39.6, -3, -44)], ['cổng', spot('inspect', 1.2, 31.4, 0, 28)], ['sân khấu', spot('inspect', 15.6, 7.9, 20.5, 4)], ['tháp đồng hồ', spot('inspect', 4.6, -11.9, 3.4, -18)], ['chợ', spot('inspect', 25.2, -9.6, 28.6, -13)]];
 
 // Lie down in a bed that is already reached: sit on the foot end, lean back, sleep, sit up again
 function* sleepIn(n, b, sec, stop) {
@@ -95,8 +95,8 @@ function* skiRun(n) {
     n.status = 'đang xỏ ván'; yield* hold(n, 1.8, 'pat', { at: TOW_B }); setGear(n, 'skis'); n.status = 'chờ móc cáp'; let bar = null; while (!bar) { bar = tow.bars.find(b => !b.by && b.u < 0.012) || null; n.pose = 'tow'; yield; } bar.by = n; n.locked = true;
     n.status = 'đang lên đỉnh bằng cáp kéo'; n.anchored = true; const yaw = Math.atan2(TOW_B.x - TOW_A.x, TOW_B.z - TOW_A.z), sx = n.x, sz = n.z; let k = 0;
     while (bar.u < 0.485) { k = Math.min(1, k + n.dt / 0.8); const u = bar.u * 2; n.x = lerp(sx, lerp(TOW_A.x, TOW_B.x, u), smooth(k)); n.z = lerp(sz, lerp(TOW_A.z, TOW_B.z, u) + 0.3, smooth(k)); n.yaw += wrapAngle(yaw - n.yaw) * Math.min(1, n.dt * 5); n.pose = 'tow'; yield; } bar.by = null;
-    const p0 = SKI_LINE.getPointAt(0); yield* slide(n, (n.x + p0.x) / 2 + 0.4, -52.6, 1.5, 1.7, 'glide'); yield* slide(n, p0.x, p0.z, 0, 1.6, 'glide'); while (simTime - lastSki < 4.5) { n.pose = 'tow'; yield; } lastSki = simTime; say(n, voice(n, 'skiGo'), 1.8);
-    n.status = 'đang đổ đèo 🎿'; const L = SKI_LINE.getLength(); let d = 0, v = 1.5; while (d < L - 0.05) { v = damp(v, d > L - 7 ? 1.6 : 8.4, d > L - 7 ? 2.6 : 0.8, n.dt); d = Math.min(L, d + v * n.dt); const u = d / L, p = SKI_LINE.getPointAt(u), q = SKI_LINE.getPointAt(Math.min(1, u + 0.012)), tx = q.x - p.x, tz = q.z - p.z; if (Math.hypot(tx, tz) > 1e-4) { const y = Math.atan2(tx, tz), dy = wrapAngle(y - n.yaw); n.yaw += dy * Math.min(1, n.dt * 9); n.lean = damp(n.lean || 0, clamp(dy * 3.2, -0.45, 0.45), 6, n.dt); n.pitch = damp(n.pitch || 0, clamp(Math.atan2(terrainY(p.x, p.z) - terrainY(q.x, q.z), Math.hypot(tx, tz)), -0.1, 0.6), 7, n.dt); } n.x = p.x; n.z = p.z; n.pose = 'ski'; yield; }
+    const p0 = SKI_LINE.getPointAt(0); yield* slide(n, (n.x + p0.x) / 2, (n.z + p0.z) / 2 - 1.4, 1.5, 1.7, 'glide'); yield* slide(n, p0.x, p0.z, Math.atan2(PISTE.dx, PISTE.dz), 1.6, 'glide'); while (simTime - lastSki < 4.5) { n.pose = 'tow'; yield; } lastSki = simTime; say(n, voice(n, 'skiGo'), 1.8);
+    n.status = 'đang đổ đèo 🎿'; const L = SKI_LINE.getLength(); let d = 0, v = 1.5; while (d < L - 0.05) { v = damp(v, d > L - 8 ? 1.6 : 10.2, d > L - 8 ? 2.6 : 0.8, n.dt); d = Math.min(L, d + v * n.dt); const u = d / L, p = SKI_LINE.getPointAt(u), q = SKI_LINE.getPointAt(Math.min(1, u + 0.012)), tx = q.x - p.x, tz = q.z - p.z; if (Math.hypot(tx, tz) > 1e-4) { const y = Math.atan2(tx, tz), dy = wrapAngle(y - n.yaw); n.yaw += dy * Math.min(1, n.dt * 9); n.lean = damp(n.lean || 0, clamp(dy * 3.2, -0.45, 0.45), 6, n.dt); n.pitch = damp(n.pitch || 0, clamp(Math.atan2(terrainY(p.x, p.z) - terrainY(q.x, q.z), Math.hypot(tx, tz)), -0.1, 0.6), 7, n.dt); } n.x = p.x; n.z = p.z; n.pose = 'ski'; yield; }
     n.pitch = n.lean = 0; n.anchored = n.locked = false; n.cold += 0.35; n.tired += 0.3; if (rnd() < 0.6) { say(n, voice(n, 'skiEnd'), 2.2); yield* hold(n, 1.4, 'cheer'); } n.status = 'tháo ván'; yield* hold(n, 1.5, 'pat'); setGear(n, 'skisCarry'); return true;
 }
 const messy = T => ITEMS.some(i => Math.hypot(i.x - T.x, i.z - T.z) < 0.95);
@@ -116,7 +116,7 @@ function* skateAlong(n, way, top) { // along a drawn line, easing in and out
 }
 function* strideTo(n, x, z, v) { for (;;) { const dx = x - n.x, dz = z - n.z, d = Math.hypot(dx, dz); if (d < 0.06) return; const s = Math.min(d, v * n.dt); n.yaw += wrapAngle(Math.atan2(dx, dz) - n.yaw) * Math.min(1, n.dt * 7); n.x += dx / d * s; n.z += dz / d * s; n.pose = 'walk'; yield; } }
 function* downRun(n) { // down the ice, off the ramp (flight() does the flying), out over the presents
-  let v = 1.4; while (n.x > 66.6) { v = n.x > ICEPARK.foot ? Math.min(10.6, v + 4.2 * n.dt) : n.x > 79 ? v : damp(v, 4.4, 1.2, n.dt); n.x -= v * n.dt; n.z = damp(n.z, 38, 3, n.dt); n.yaw += wrapAngle(-Math.PI / 2 - n.yaw) * Math.min(1, n.dt * 7); n.pose = n.x > 80 ? 'glide' : 'skate'; yield; }
+  let v = 1.4; while (n.x > PX(66.6)) { v = n.x > ICEPARK.foot ? Math.min(12.4, v + 4.4 * n.dt) : n.x > 82 ? v : damp(v, 4.4, 1.2, n.dt); n.x -= v * n.dt; n.z = damp(n.z, 38, 3, n.dt); n.yaw += wrapAngle(-Math.PI / 2 - n.yaw) * Math.min(1, n.dt * 7); n.pose = n.x > 82 ? 'glide' : 'skate'; yield; }
 }
 const ACTS = {
   cocoa: { txt: 'qua Sảnh Cacao làm ly nóng', ok: () => cafe.line.length < CAFE_LINE.length, *run(n) {
@@ -252,7 +252,7 @@ const ROLES = {
   guest: { photo: 3, shrine: 2, skate: 2, park: 2, ski: 1.6, snowman: 2.5, dance: 2, cocoa: 2, arcade: 1.5, vinyl: 1.5, mail: 1.2, seek: 0.7, fish: 1, study: 0.8, board: 1, eat: 2.5, snack: 3, bench: 2, lookout: 1.6, deer: 1.6, nap: 0.6 }
 };
 // where each thing happens (people prefer what is near) and what need it answers
-const PLACE = { cocoa: [-36, 9], bonfire: [-2, 8], study: [-54, -12], vinyl: [-24, -20], arcade: [-15, -19], checkin: [-8, 32], rules: [4, 24], board: [-8, -34], shrine: [-54, -47], mail: [-28, 3], photo: [-6, 4], snowman: [10, 18], dance: [6, 3], ski: [42, -16], skate: [39, 34], park: [46, 34], fish: [48, 44], nap: [-48, 48], innfire: [-45, 48], eat: [15, -17], snack: [31, -10], seek: [2, -100], lookout: [2, -92], deer: [-29, -32], inspect: [-10, -5], news: [-8, -34], keep: [-54, -46], deliver: [-26, 3], haul: [-4, -36] };
+const PLACE = { cocoa: [-36, 9], bonfire: [3, 6], study: [-54, -12], vinyl: [-24, -20], arcade: [-15, -19], checkin: [-8, 32], rules: [4, 24], board: [-8, -34], shrine: [-54, -47], mail: [-28, 3], photo: [-9, 6], snowman: [10, 18], dance: [15, 3], ski: [54, -16], skate: [39, 34], park: [46, 34], fish: [48, 44], nap: [-48, 48], innfire: [-45, 48], eat: [15, -17], snack: [31, -10], seek: [2, -100], lookout: [2, -92], deer: [-29, -32], inspect: [-10, -5], news: [-8, -34], keep: [-54, -46], deliver: [-26, 3], haul: [-4, -36] };
 const NEED = { cocoa: 'warm', bonfire: 'warm', innfire: 'rest', bench: 'rest', nap: 'sleep', eat: 'food', snack: 'food', ski: 'out', skate: 'out', park: 'out', fish: 'out', snowman: 'out', deer: 'out', lookout: 'far', seek: 'far' };
 const MERRY = { dance: 5, photo: 3, bonfire: 3, cocoa: 3, snack: 3, eat: 2, snowman: 2, shrine: 2, bench: 1.5, sofa: 2, storybook: 2 }; // the hours after midnight on Christmas
 function chooseAct(n, w = ROLES[n.role]) {
@@ -274,7 +274,7 @@ function* villager(n) {
     if (n.role === 'guest') { // arrive, get an ID, read the rules, tour the village, go home, come back another day
       if (!n.toured) { n.hasId = false; setGear(n, 'none'); } if (!n.toured && !(yield* perform(n, 'checkin'))) { yield* hold(n, 2); continue; } if (!n.toured) yield* perform(n, 'rules'); n.toured = false; setGear(n, 'none'); const tour = Math.round(between(8, 12));
       for (let i = 0; i < tour; i++) { yield* perform(n, chooseAct(n)); n.status = 'nhìn quanh làng'; yield* hold(n, between(2, 5), 'idle'); }
-      n.txt = 'ra cổng về nhà'; n.status = 'ra cổng về nhà 👋'; if (yield* walk(n, GUEST_EXIT)) { n.wave = 1.8; say(n, 'Làng vui quá, mai mình quay lại!', 3); yield* hold(n, 7, 'idle', { at: front(GUEST_EXIT) }); } n.status = 'vừa tới làng'; continue;
+      n.txt = 'ra ga về nhà'; if (yield* catchTrain(n, 0)) { n.wave = 1.8; say(n, 'Làng vui quá, mai mình quay lại!', 3); yield* rideTo(n, 0); } n.status = 'vừa tới làng'; continue; // the next round brings the next visitor
     }
     yield* perform(n, chooseAct(n)); n.status = 'đứng thở chút'; yield* hold(n, between(2, 5), 'idle');
   }
@@ -348,7 +348,7 @@ function streetCleaner(west) { // walks the roads with a shovel; picks up whatev
     }
   };
 }
-const ROUNDS = [[[-0.9, 17], [-14, 9.8], [-23.2, 27]], [[-2.2, -21], [13, -8.3], [23.2, 22]], [[-23.2, -11.3], [-38, -26.2], [6.6, 8.4]]].map(r => r.map(([x, z]) => spot('patrol', x, z, 0, 0)));
+const ROUNDS = [[[-0.9, 17], [-14, 9.8], [-23.2, 27]], [[-2.2, -21], [13, -8.3], [23.2, 22]], [[-23.2, -11.3], [-38, -26.2], [11.4, 8.6]]].map(r => r.map(([x, z]) => spot('patrol', x, z, 0, 0)));
 function* guard(n) {
   for (let r = 0; ; r = (r + 1) % ROUNDS.length) {
     n.status = 'về bàn trực'; if (yield* walk(n, GUARD_DESK)) { n.status = 'đang ghi Sổ Trực Đêm 📖'; yield* hold(n, between(12, 20), 'write', { at: front(GUARD_DESK) }); say(n, 'Ghi sổ: cổng an toàn.', 2.2); }
@@ -357,6 +357,7 @@ function* guard(n) {
   }
 }
 function* receptionist(n) {
+  if (dist2D(n, RECEPTION_POS) > 0.4) { n.anchored = false; n.status = 'quay lại quầy'; const g = snapGoal(RECEPTION_POS.x, RECEPTION_POS.z); for (let i = 0; i < 5 && !(yield* walk(n, g)); i++) yield* hold(n, 1.5); yield* slide(n, RECEPTION_POS.x, RECEPTION_POS.z, RECEPTION_POS.yaw, 1.4, 'walk'); n.pose = 'idle'; }
   n.anchored = true; const pc = { x: -7.85, z: 29.2 };
   for (;;) {
     const j = desk.job, c = desk.line[0]; if (j && j.state === 'new') { n.status = 'đang làm thẻ cho ' + j.who.name + ' 🪪'; yield* hold(n, 3.4, 'type', { at: pc }); setGear(n, 'card'); say(n, 'Thẻ ID của bạn đây, chào mừng tới làng!', 2.8); j.state = 'ready'; yield* hold(n, 10, 'give', { at: RECEPTION_LINE[0], until: () => j.state !== 'ready' }); setGear(n, 'none'); desk.job = null; }

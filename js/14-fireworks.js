@@ -53,7 +53,7 @@ const SLEIGH = (() => {
   const deer = []; for (let i = 0; i < 6; i++) { const r = quad({ leg: 0.78, bw: 0.42, bh: 0.48, bl: 1.12, neck: 0.55, head: 0.3, snout: 0.6, fur: 0x8a6f55, belly: 0xb9a58c, mane: 0xe9e0d0, sock: 0x4d3c2e, antler: 1.1, collar: 0xf0c04a, nose: i === 4 ? 0xff2a1a : 0x17120f, s: 1 }); scene.remove(r.root); g.add(r.root); deer.push({ rig: r, x: i % 2 ? 0.55 : -0.55, z: 2.9 + Math.floor(i / 2) * 1.9, y: 0, yaw: 0, v: 5.4, ph: i * 0.17, seed: i, state: 'move' }); }
   { const nose = addHalo(g, -0.55, 1.75, 7.8, 1.3, warmGlow, 0.9); nose.material.color.setHex(0xff5038); } addHalo(g, 0, 1.4, 0, 4.4, warmGlow, 0.3); return { g, deer, t: -1 };
 })();
-function flySleigh() { SLEIGH.t = 0; SLEIGH.g.visible = true; fest.sleigh = true; }
+function flySleigh(from = 0) { SLEIGH.real = show12.on; SLEIGH.t = from; SLEIGH.g.visible = true; fest.sleigh = true; }
 const SLEIGH_LEN = 24, sleighAt = u => { const a = lerp(-1.25, 1.25, u); return new THREE.Vector3(Math.sin(a) * 74, 33 + Math.sin(u * Math.PI) * 9 + Math.sin(u * 14) * 1.2, -4 - Math.cos(a) * 34); };
 function updateSleigh(dt, t) {
   const S = SLEIGH; if (S.t < 0) return; S.t += dt; const u = S.t / SLEIGH_LEN; if (u >= 1) { S.t = -1; S.g.visible = false; fest.sleigh = false; return; } const p = sleighAt(u), q = sleighAt(Math.min(1, u + 0.01)); S.g.position.copy(p); S.g.rotation.set(-Math.atan2(q.y - p.y, Math.hypot(q.x - p.x, q.z - p.z)) * 0.8, Math.atan2(q.x - p.x, q.z - p.z), 0); S.g.scale.setScalar(1.7 * smooth(clamp(Math.min(u, 1 - u) * 12, 0, 1)) + 0.001);
@@ -79,11 +79,12 @@ const countEl = document.getElementById('count'); let countTxt = '', countT = 0;
 function banner(html, secs = 1.2, small = false) { countT = secs; if (html !== countTxt) { countTxt = html; countEl.innerHTML = html; countEl.classList.toggle('small', small); } countEl.classList.add('show'); }
 function updateFest(dt, t) {
   const d = villageNow(), y = d.getFullYear(), noel = (new Date(d.getMonth() === 11 && d.getDate() > 25 ? y + 1 : y, 11, 25) - d) / 1000, ny = (new Date(d.getMonth() === 0 && d.getDate() === 1 ? y : y + 1, 0, 1) - d) / 1000, left = Math.abs(noel) < Math.abs(ny) ? noel : ny, xmas = left === noel, key = (xmas ? 'noel' : 'ny') + y + d.getMonth() + d.getDate() + d.getHours();
-  fest.gather = left < 210 && left > -3 || show12.on && show12.big; fest.cheer = Math.max(0, fest.cheer - dt); const cine = show12.on || left > 0 && left < 12; if (cine !== show12.cine) { show12.cine = cine; document.body.classList.toggle('cinema', cine); }
+  fest.left = left; fest.gather = left < 210 && left > -3 || show12.on && show12.big; fest.cheer = Math.max(0, fest.cheer - dt); const cine = show12.on || left > 0 && left < 12; if (cine !== show12.cine) { show12.cine = cine; document.body.classList.toggle('cinema', cine); }
   if (left > 0 && left <= 10.05) { const n = Math.ceil(left - 0.05); if (n > 0) banner(String(n), 1.3); if (n !== show12.n) { show12.n = n; chime(n > 3 ? 330 : 392, 0.05); if (n === 4) lookUp(5); } } else show12.n = 0;
   if (left > 0) { show12.rang = false; if (show12.on && show12.big) { show12.on = false; show12.list.length = 0; fest.show = false; } } // the clock was moved to before midnight: drop the old show so the next midnight gets its own
   if (left <= 0 && left > -300 && !show12.rang && (!show12.on || !show12.big)) { show12.rang = true; const late = net.guest ? -left : 0; if (late < 76) startShow(true, key.slice(0, xmas ? 8 : 6), late); if (late < 6) banner(xmas ? 'GIÁNG SINH AN LÀNH!<small>TanPPhat chúc bạn một mùa Noel ấm áp 🎄</small>' : 'CHÚC MỪNG NĂM MỚI ' + (d.getFullYear()) + '!<small>Năm mới bình an nha 🎆</small>', 5.6, true); }
   if (!show12.on && d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25) && d.getHours() >= 18 && d.getHours() <= 22 && d.getMinutes() === 0 && show12.played !== key) { show12.played = key; startShow(false, key); }
+  { const m = d.getMinutes(), s = d.getSeconds(), k = key + ':' + m; if (!show12.on && SLEIGH.t < 0 && s < 20 && (left > 240 || left < -120) && show12.flown !== k && (herd().length ? m % 5 === 0 : m === 30)) { show12.flown = k; flySleigh(s > 2 ? s : 0); } } // Santa practises: every hour at half past, and every five minutes while there is somebody new in his team
   if (show12.back && !show12.on && !(left > 0 && left < 12) && !cam.tween) lookDown();
   if (countT > 0 && (countT -= dt) <= 0) { countEl.classList.remove('show'); countTxt = ''; }
   const S = show12; if (S.on) {
@@ -91,6 +92,6 @@ function updateFest(dt, t) {
     if (S.big && S.t > 20 && S.t < 60 && fest.cheer <= 0 && rnd() < dt * 0.06) fest.cheer = 3; if (S.t > S.end) { S.on = false; fest.show = false; lookDown(); }
   }
   for (let i = fwQueue.length - 1; i >= 0; i--) if (fwQueue[i].t <= time) { const e = fwQueue[i]; fwQueue.splice(i, 1); weather.flashCol.copy(e.c); weather.flash = Math.min(1.5, weather.flash + 0.8 * e.k); bang(e.k, clamp(e.d / 340, 0.05, 0.5)); }
-  updateSleigh(dt, time); fwU.t.value = time; fwU.px.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); if (fwPts.visible && time > fwUntil + 0.5 && SLEIGH.t < 0) fwPts.visible = false;
+  fwU.t.value = time; fwU.px.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); if (fwPts.visible && time > fwUntil + 0.5 && SLEIGH.t < 0) fwPts.visible = false;
   if (fwDirty[1] >= 0) { for (const k in fwA) { const a = fwA[k]; a.updateRange.offset = fwDirty[0] * a.itemSize; a.updateRange.count = (fwDirty[1] - fwDirty[0] + 1) * a.itemSize; a.needsUpdate = true; } fwDirty = [1e9, -1]; }
 }

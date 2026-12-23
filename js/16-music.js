@@ -91,8 +91,8 @@ const saveMusic = () => { try { localStorage.setItem('lang.nhac', JSON.stringify
 const musicTitle = () => music.track ? TRACKS[music.track].name : SONGS[music.carol.order[music.carol.i % music.carol.order.length]].name;
 function openAudio() { if (!music.ctx) { music.ctx = new (window.AudioContext || window.webkitAudioContext)(); const c = music.comp = music.ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.connect(music.ctx.destination); } return music.ctx; }
 function freshBus() { // a new piece starts on a clean bus; whatever was already written for the old one fades with it
-  const c = music.ctx; for (const k of ['bus', 'fx']) { const g = music[k]; if (g && (k === 'bus' || !music.on)) { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, 0.08); setTimeout(() => g.disconnect(), 700); music[k] = null; } } if (!music.on) return;
-  music.bus = c.createGain(); music.bus.gain.value = 1.35; music.bus.connect(music.comp); music.synth = makeSynth(c, music.bus); if (!music.fx) { music.fx = c.createGain(); music.fx.connect(music.comp); } music.at = c.currentTime + 0.12;
+  const c = music.ctx; const g = music.bus; if (g) { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, 0.08); setTimeout(() => g.disconnect(), 700); music.bus = null; } if (!music.on) return;
+  music.bus = c.createGain(); music.bus.gain.value = 1.35; music.bus.connect(music.comp); music.synth = makeSynth(c, music.bus); music.at = c.currentTime + 0.12;
 }
 function pumpMusic() {
   if (!music.on || !music.ctx || music.ctx.state !== 'running') return; const c = music.ctx, ahead = document.hidden ? 3 : 1.1; if (music.at < c.currentTime) music.at = c.currentTime + 0.1;
@@ -103,8 +103,12 @@ function startTrack(i, quiet = false) { music.track = i; music.on = true; openAu
 function stopMusic() { music.on = false; clearInterval(music.timer); if (music.ctx) freshBus(); saveMusic(); showMusic(); }
 function nextTune() { if (music.track === 0) { const C = music.carol; C.i++; C.bar = C.rep = 0; startTrack(0); } else startTrack((music.track + 1) % TRACKS.length); }
 function playSong(id, quiet = true) { if (!music.on) return; const C = music.carol, k = SONGS.findIndex(s => s.id === id); let i = C.order.indexOf(k); if (i < 0) { C.order.push(k); i = C.order.length - 1; } C.i = i; C.bar = C.rep = 0; startTrack(0, quiet); } // midnight opens with the right song, then the playlist carries on
-const wakeAudio = () => { if (music.on && music.ctx && music.ctx.state !== 'running') music.ctx.resume().then(pumpMusic, () => {}); };
+const wakeAudio = () => { if ((music.on || sounds.on) && music.ctx && music.ctx.state !== 'running') music.ctx.resume().then(pumpMusic, () => {}); };
 // sound was on last time: browsers only allow it after the first touch or key, so wait for that
-if (musicSaved.on) { const go = () => { removeEventListener('pointerup', go); removeEventListener('keydown', go); if (!music.on && music.ctx === null) startTrack(music.track, true); }; addEventListener('pointerup', go); addEventListener('keydown', go); }
+if (musicSaved.on) { const go = () => { removeEventListener('pointerup', go); removeEventListener('keydown', go); if (!music.on) startTrack(music.track, true); }; addEventListener('pointerup', go); addEventListener('keydown', go); }
 addEventListener('pointerup', wakeAudio); document.addEventListener('visibilitychange', wakeAudio);
-const soundReady = () => music.on && music.ctx && music.ctx.state === 'running' && music.fx;
+// The village's own sounds (the tower bell, fireworks) have their own switch and do not need the music
+const sounds = { on: true }; try { sounds.on = localStorage.getItem('lang.tieng') !== 'tat'; } catch (e) { /* private window */ }
+function setSounds(on) { sounds.on = on; try { localStorage.setItem('lang.tieng', on ? 'bat' : 'tat'); } catch (e) { /* private window */ } if (music.fx) music.fx.gain.value = on ? 1 : 0; if (on) { openAudio(); music.ctx.resume().catch(() => {}); } }
+{ const go = () => { removeEventListener('pointerup', go); removeEventListener('keydown', go); if (sounds.on) { openAudio(); music.ctx.resume().catch(() => {}); } }; addEventListener('pointerup', go); addEventListener('keydown', go); } // browsers allow sound only after the first touch or key
+const soundReady = () => { if (!sounds.on || !music.ctx || music.ctx.state !== 'running') return null; if (!music.fx) { music.fx = music.ctx.createGain(); music.fx.connect(music.comp); } return music.fx; };

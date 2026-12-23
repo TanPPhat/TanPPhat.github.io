@@ -5,7 +5,7 @@
 // =========================================================
 
 // --- 1. PLAZA: tree, bonfire, stage ---
-const TREE = { x: -9, z: -2 }, FIRE = { x: -2, z: 8 };
+const TREE = { x: -10.5, z: -1.5 }, FIRE = { x: 3.5, z: 5.5 };
 const treeGifts = [];
 {
   const g = new THREE.Group(); g.position.set(TREE.x, 0.07, TREE.z); scene.add(g);
@@ -24,25 +24,24 @@ const treeGifts = [];
     const [c1, c2] = giftCols[i % 4]; addBox(b, s, s, s, c1, 0, 0, 0); addBox(b, s + 0.02, s + 0.02, 0.13, c2, 0, 0, 0); addBox(b, 0.13, s + 0.02, s + 0.02, c2, 0, 0, 0); b.visible = i < 3; scene.add(b); treeGifts.push(b);
   }
 }
-const TREE_DROP = spot('tree-gift', -3.9, 1.1, -5.5, 0);
-const PHOTO_SPOTS = [spot('photo', -9.4, 7.6, TREE.x, TREE.z), spot('photo', -4.6, 5.4, TREE.x, TREE.z), spot('photo', -11.6, 6.6, TREE.x, TREE.z)];
+const TREE_DROP = spot('tree-gift', TREE.x + 5.1, TREE.z + 3.1, TREE.x + 3.5, TREE.z + 2);
+const PHOTO_SPOTS = [[-0.4, 9.6], [4.4, 7.4], [-3, 8.6]].map(([x, z]) => spot('photo', TREE.x + x, TREE.z + z, TREE.x, TREE.z));
 
 const FIRE_SEATS = [];
 {
   const g = new THREE.Group(); g.position.set(FIRE.x, 0.07, FIRE.z); scene.add(g);
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; addBox(g, 0.62, 0.42, 0.46, i % 2 ? 0x77839a : 0x67738a, Math.cos(a) * 1.45, 0.2, Math.sin(a) * 1.45, { ry: -a + Math.PI / 2 }); }
-  addCyl(g, 1.25, 1.25, 0.1, 20, 0x2a2320, 0, 0.05, 0); [0.4, -0.9, 1.7].forEach((ry, i) => addCyl(g, 0.14, 0.16, 2, 9, 0x5b3417, 0, 0.26 + i * 0.09, 0, { rz: Math.PI / 2, ry }));
+  addCyl(g, 1.25, 1.25, 0.1, 20, 0x2a2320, 0, 0.05, 0); addCyl(g, 0.8, 0.95, 0.1, 16, 0xff6a1f, 0, 0.12, 0, { emissive: 0xff3a08, emissiveIntensity: 1.1, cast: false }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3; const l = addCyl(g, 0.1, 0.14, 1.5, 9, i % 2 ? 0x4a2a12 : 0x5b3417, Math.cos(a) * 0.42, 0.55, Math.sin(a) * 0.42); l.rotation.set(-Math.sin(a) * 0.72, 0, Math.cos(a) * 0.72); } // logs leaning together over the embers
   const fl = new THREE.Group(); fl.userData.dyn = fl.userData.loose = true; g.add(fl);
-  const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.9, 9), mat(0xff7a1f, { emissive: 0xff6a12, emissiveIntensity: 1.9 })), f2 = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.3, 9), mat(0xffd873, { emissive: 0xffc23d, emissiveIntensity: 2.2 }));
-  f1.position.y = 1.2; f2.position.y = 1.0; f1.raycast = f2.raycast = NO_HIT; fl.add(f1, f2);
+  addFlame(g, 0, 0.2, 0, 1.75, 2.7);
   const halo = addHalo(g, 0, 1.3, 0, 5, fireGlow, 0.7), embers = [];
-  for (let i = 0; i < 12; i++) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), mat(0xffe9a8, { emissive: 0xff8a2a, emissiveIntensity: 2.4 })); fl.add(e); embers.push({ e, ph: i * 0.37, rx: (Math.random() - 0.5) * 1.1, rz: (Math.random() - 0.5) * 1.1 }); }
-  animated.push({ type: 'fire', f1, f2, halo, embers }); solidCircle(FIRE.x, FIRE.z, 1.75, 'fire'); lightSpot(FIRE.x, 2.2, FIRE.z, 0xff8a3c, 3.4, 24, 1);
+  for (let i = 0; i < 12; i++) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.04), mat(0xffe9a8, { emissive: 0xff8a2a, emissiveIntensity: 2.4 })); fl.add(e); embers.push({ e, ph: i * 0.37, rx: (Math.random() - 0.5) * 1.1, rz: (Math.random() - 0.5) * 1.1 }); }
+  animated.push({ type: 'fire', halo, embers }); solidCircle(FIRE.x, FIRE.z, 1.75, 'fire'); lightSpot(FIRE.x, 2.2, FIRE.z, 0xff8a3c, 3.4, 24, 1);
   [[4.3, 0], [0, 4.3], [-4.3, 0], [0, -4.3]].forEach(([dx, dz]) => FIRE_SEATS.push(...buildBench(FIRE.x + dx, FIRE.z + dz, FIRE.x, FIRE.z, 'fire')));
 }
-const FIRE_STAND = [[-4.9, 10.9], [0.9, 10.9], [-4.9, 5.1], [0.9, 5.1]].map(([x, z]) => spot('fire-stand', x, z, FIRE.x, FIRE.z));
+const FIRE_STAND = [[-2.9, 2.9], [2.9, 2.9], [-2.9, -2.9], [2.9, -2.9]].map(([x, z]) => spot('fire-stand', FIRE.x + x, FIRE.z + z, FIRE.x, FIRE.z));
 
-const STAGE = { x: 13, z: 3, y: 1.2 }, stageAt = (lx, lz) => toWorld(STAGE.x, STAGE.z, lx, lz, 'W');
+const STAGE = { x: 22.5, z: 3, y: 1.2 }, stageAt = (lx, lz) => toWorld(STAGE.x, STAGE.z, lx, lz, 'W');
 const DJ_SPOT = { ...stageAt(1.7, -0.75), yaw: -Math.PI / 2 }, LOFI_SEAT = { ...stageAt(-1.9, -0.55), yaw: -Math.PI / 2 };
 {
   const g = new THREE.Group(); g.position.set(STAGE.x, 0, STAGE.z); g.rotation.y = -Math.PI / 2; scene.add(g);
@@ -56,9 +55,9 @@ const DJ_SPOT = { ...stageAt(1.7, -0.75), yaw: -Math.PI / 2 }, LOFI_SEAT = { ...
   addBox(g, 0.7, 0.05, 0.45, 0xfaf3e2, -1.9, 2.2, 0.3); addCyl(g, 0.05, 0.05, 0.5, 8, 0x333f5c, -2.7, 2.42, 0.3); addCyl(g, 0.1, 0.22, 0.24, 12, 0xffd98a, -2.7, 2.72, 0.3, { emissive: 0xffb84a, emissiveIntensity: 1.6 });
   addBox(g, 0.7, 0.1, 0.68, 0xb77a3c, -1.9, 1.74, -0.55); addBox(g, 0.6, 0.5, 0.5, 0x6b3f1c, -1.9, 1.45, -0.55);
   [-3.95, 3.95].forEach(px => { addBox(g, 1.2, 2.6, 1.1, 0x10182c, px, 2.5, 0.9); [1.9, 3.0].forEach(py => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 22), mat(0x3a4663)); c.rotation.x = Math.PI / 2; c.position.set(px, py, 1.47); g.add(c); }); });
-  [-1, 1].forEach(s => addCyl(g, 0.09, 0.09, 5.6, 8, 0x39486c, s * 4.6, 3.4, -2.2)); clickable(g, ZONES.plaza); solidBox(STAGE.x, STAGE.z, 6.3, 9.7, 'stage'); lightSpot(9.5, 5, 3, 0x9a8bff, 1.5, 16);
+  [-1, 1].forEach(s => addCyl(g, 0.09, 0.09, 5.6, 8, 0x39486c, s * 4.6, 3.4, -2.2)); clickable(g, ZONES.plaza); solidBox(STAGE.x, STAGE.z, 6.3, 9.7, 'stage'); lightSpot(STAGE.x - 3.5, 5, 3, 0x9a8bff, 1.5, 16);
 }
-const DANCE_SPOTS = [[7.7, -0.6], [7.9, 1.7], [7.7, 4.2], [6, 0.5], [6.1, 2.9], [6, 5.2], [4.3, 1.6], [4.3, 3.9]].map(([x, z]) => spot('dance', x, z, STAGE.x, STAGE.z));
+const DANCE_SPOTS = [[7.7, -0.6], [7.9, 1.7], [7.7, 4.2], [6, 0.5], [6.1, 2.9], [6, 5.2], [4.3, 1.6], [4.3, 3.9]].map(([x, z]) => spot('dance', x + STAGE.x - 13, z, STAGE.x, STAGE.z));
 
 // --- 2. GATE: arch, reception, AutoMod post, rules board, fence ---
 let barrier;
@@ -234,18 +233,29 @@ function releaseLantern(x, z) {
 }
 
 // --- 8. SKI HILL ---
-const SKI_SPOTS = [42, 43.2, 44.4].map(x => spot('ski-rack', x, -13.6, x, -15.5)), TOW_A = { x: 38.6, z: -19.4 }, TOW_B = { x: 43.4, z: -50.5 };
-const TOW_ENTRY = spot('tow', 39.9, -18.6, 41, -30), SKI_STOP = spot('ski-stop', 46.4, -16.6, 46, -10);
-const SKI_LINE = new THREE.CatmullRomCurve3([[49.4, -53], [48.6, -50], [47.7, -47], [50.3, -42], [46.7, -36], [49.3, -30], [45.7, -24], [46.2, -19.5], [46.4, -16.8]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
-const tow = { u: 0, n: 10, bars: [], len: dist2D(TOW_A, TOW_B) };
+const SKI_HUT = 54.4, SKI_SPOTS = [-1.2, 0, 1.2].map(x => spot('ski-rack', SKI_HUT + x, -13.6, SKI_HUT + x, -15.5)), TOW_A = { x: 53, z: -21 }, TOW_B = { x: 78, z: -76 };
+const TOW_ENTRY = spot('tow', 54.2, -19.8, 58, -30), SKI_STOP = spot('ski-stop', 62, -17.4, 62, -10);
+// the piste runs from the top down to the hut; pisteAt: metres down the slope, metres to the right of its middle -> world
+const PISTE = { x: 86, z: -78, dx: -0.3823, dz: 0.924, len: 62.8 }, pisteAt = (s, o) => [PISTE.x + PISTE.dx * s + PISTE.dz * o, PISTE.z + PISTE.dz * s - PISTE.dx * o], onPiste = (x, z, m = 0) => { const s = (x - PISTE.x) * PISTE.dx + (z - PISTE.z) * PISTE.dz, o = (x - PISTE.x) * PISTE.dz - (z - PISTE.z) * PISTE.dx; return s > -14 - m && s < PISTE.len + 6 + m && o > -13 - m && o < 19 + m; };
+const SKI_LINE = new THREE.CatmullRomCurve3([[0, 0], [5, 0], [10, 2.6], [17, -3.2], [24, 4], [31, -3.2], [38, 4], [45, -2.6], [52, 1.8], [57, 0.2], [60.6, 0]].map(([s, o]) => { const [x, z] = pisteAt(s, o); return new THREE.Vector3(x, 0, z); }));
+const tow = { u: 0, n: 16, bars: [], len: dist2D(TOW_A, TOW_B) };
 {
-  const g = new THREE.Group(); g.position.set(43.2, 0, -15.6); scene.add(g); addBox(g, 4, 0.14, 1.3, 0x8a5426, 0, 0.07, 0, { tex: 'wood' }); [-1.85, 1.85].forEach(x => addBox(g, 0.16, 2.6, 0.16, 0x6e3d1b, x, 1.3, -0.4)); addBox(g, 4.4, 0.14, 1.7, 0xb02a30, 0, 2.65, -0.05, { rx: 0.14 }); addBox(g, 4.3, 0.12, 1.6, 0xf3f7fd, 0, 2.77, -0.07, { rx: 0.14 }); addBox(g, 3.6, 0.1, 0.14, 0x6e3d1b, 0, 1.5, -0.3);
-  [0xd92d2d, 0x3fa9f5, 0xffc94d, 0x2f8a56, 0x9f6bff, 0xff8a3c].forEach((c, i) => [0, 0.17].forEach(o => addBox(g, 0.13, 2, 0.05, c, -1.5 + i * 0.55 + o, 1.08, -0.05, { rx: -0.16 }))); addSign(g, '🎿 TRẠM VÁN', 2.4, 0.4, 0, 2.3, 0.62, { bg: '#5a1414', fg: '#fff3d6' }); clickable(g, ZONES.ski); solidBox(43.2, -15.6, 4.1, 1.5, 'ski-rack');
-  [[46, -47, 0xd92d2d], [52, -42, 0x2f6fde], [45, -36, 0xd92d2d], [51, -30, 0x2f6fde], [44, -24, 0xd92d2d]].forEach(([x, z, c]) => { const f = new THREE.Group(); f.position.set(x, terrainY(x, z), z); scene.add(f); addCyl(f, 0.045, 0.045, 2.2, 8, 0xf3f7fd, 0, 1.1, 0); addBox(f, 0.75, 0.5, 0.04, c, 0.4, 1.9, 0); solidCircle(x, z, 0.12, 'flag'); });
-  for (let i = 0; i <= 4; i++) { const u = i / 4, x = lerp(TOW_A.x, TOW_B.x, u) - 1.1, z = lerp(TOW_A.z, TOW_B.z, u), p = new THREE.Group(); p.position.set(x, terrainY(x, z), z); scene.add(p); addCyl(p, 0.1, 0.13, 3.4, 10, 0x39486c, 0, 1.7, 0); addBox(p, 1.9, 0.12, 0.12, 0x39486c, 0.5, 3.35, 0); solidCircle(x, z, 0.2, 'tow-post'); }
-  [0, -1.4].forEach(ox => { const pts = []; for (let i = 0; i <= 24; i++) { const u = i / 24, x = lerp(TOW_A.x, TOW_B.x, u) + ox, z = lerp(TOW_A.z, TOW_B.z, u); pts.push(new THREE.Vector3(x, terrainY(x, z) + 3.3 - Math.abs(Math.sin(u * Math.PI * 4)) * 0.12, z)); } scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x1a2238 }))); });
+  const g = new THREE.Group(); g.position.set(SKI_HUT, 0, -15.6); scene.add(g); addBox(g, 4, 0.14, 1.3, 0x8a5426, 0, 0.07, 0, { tex: 'wood' }); [-1.85, 1.85].forEach(x => addBox(g, 0.16, 2.6, 0.16, 0x6e3d1b, x, 1.3, -0.4)); addBox(g, 4.4, 0.14, 1.7, 0xb02a30, 0, 2.65, -0.05, { rx: 0.14 }); addBox(g, 4.3, 0.12, 1.6, 0xf3f7fd, 0, 2.77, -0.07, { rx: 0.14 }); addBox(g, 3.6, 0.1, 0.14, 0x6e3d1b, 0, 1.5, -0.3);
+  [0xd92d2d, 0x3fa9f5, 0xffc94d, 0x2f8a56, 0x9f6bff, 0xff8a3c].forEach((c, i) => [0, 0.17].forEach(o => addBox(g, 0.13, 2, 0.05, c, -1.5 + i * 0.55 + o, 1.08, -0.05, { rx: -0.16 }))); addSign(g, '🎿 TRẠM VÁN', 2.4, 0.4, 0, 2.3, 0.62, { bg: '#5a1414', fg: '#fff3d6' }); clickable(g, ZONES.ski); solidBox(SKI_HUT, -15.6, 4.1, 1.5, 'ski-rack');
+  [[10, 5], [17, -5.4], [24, 6.3], [31, -5.4], [38, 6.3], [45, -4.9], [52, 4]].forEach(([s, o], i) => { const [x, z] = pisteAt(s, o), c = i % 2 ? 0x2f6fde : 0xd92d2d; const f = new THREE.Group(); f.position.set(x, terrainY(x, z), z); scene.add(f); addCyl(f, 0.045, 0.045, 2.2, 8, 0xf3f7fd, 0, 1.1, 0); addBox(f, 0.75, 0.5, 0.04, c, 0.4, 1.9, 0); solidCircle(x, z, 0.12, 'flag'); });
+  for (let i = 0; i <= 6; i++) { const u = i / 6, x = lerp(TOW_A.x, TOW_B.x, u) - 1.1, z = lerp(TOW_A.z, TOW_B.z, u), p = new THREE.Group(); p.position.set(x, terrainY(x, z), z); scene.add(p); addCyl(p, 0.1, 0.13, 3.4, 10, 0x39486c, 0, 1.7, 0); addBox(p, 1.9, 0.12, 0.12, 0x39486c, 0.5, 3.35, 0); solidCircle(x, z, 0.2, 'tow-post'); }
+  [0, -1.4].forEach(ox => { const pts = []; for (let i = 0; i <= 36; i++) { const u = i / 36, x = lerp(TOW_A.x, TOW_B.x, u) + ox, z = lerp(TOW_A.z, TOW_B.z, u); pts.push(new THREE.Vector3(x, terrainY(x, z) + 3.3 - Math.abs(Math.sin(u * Math.PI * 6)) * 0.12, z)); } scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x1a2238 }))); });
   for (let i = 0; i < tow.n; i++) { const b = new THREE.Group(); b.userData.dyn = true; addCyl(b, 0.02, 0.02, 2.1, 6, 0x2a3654, 0, -1.05, 0, { cast: false }); addCyl(b, 0.04, 0.04, 0.7, 8, 0xe2a52b, 0, -2.1, 0, { rz: Math.PI / 2, cast: false }); scene.add(b); tow.bars.push({ b, by: null, u: 0 }); }
-  [[33, -46], [35.5, -34], [61, -46], [62, -33], [59, -22], [34, -24], [57, -14], [66, -40]].forEach(([x, z], i) => buildPine(x, z, 1.05 + (i % 3) * 0.18)); lightSpot(43.2, 3.4, -13.5, 0xffc98a, 1.3, 12);
+  [[47, -24], [49.5, -36], [55, -48], [62, -60], [66, -72], [84, -26], [90, -36], [97, -48], [102, -60], [68, -14.6]].forEach(([x, z], i) => buildPine(x, z, 1.05 + (i % 3) * 0.18)); lightSpot(SKI_HUT, 3.4, -13.5, 0xffc98a, 1.3, 12);
+  // floodlit in the evening
+  [[2, 13], [14, 17], [27, 17], [40, 17], [53, 14], [8, -10.4], [33, -10.8], [47, -11.2]].forEach(([s, o]) => buildLamp(...pisteAt(s, o)));
+  // two snow ramps beside the slalom, blue edges and an orange lip
+  for (const [s, o] of [[22, 11.4], [40, 11.4]]) {
+    const [x, z] = pisteAt(s, o), k = { x, z, dx: PISTE.dx, dz: PISTE.dz, len: 5.6, w: 4.6, h: 1.3 }, S = 8, P = [], C = [], I = [], at = (u, v) => { const px = x + k.dx * u + k.dz * v, pz = z + k.dz * u - k.dx * v; return [px, pz, terrainY(px, pz)]; }; KICKS.push(k);
+    const quad = (a, b, c, d, hex) => { const n = P.length / 3, q = lin(hex); for (const e of [a, b, c, d]) { P.push(...e); C.push(q.r, q.g, q.b); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); }, up = (u, v, on) => { const [px, pz, y] = at(u, v); return [px, y + (on ? 0.03 + k.h * Math.pow(u / k.len, 1.7) : -0.5), pz]; }, H = k.w / 2;
+    for (let i = 0; i < S; i++) { const a = k.len * i / S, b = k.len * (i + 1) / S, lip = i === S - 1; [[-H, -H + 0.34, 0x3f8fe0], [-H + 0.34, H - 0.34, 0xf4f8fe], [H - 0.34, H, 0x3f8fe0]].forEach(([p, q, hex]) => quad(up(a, p, 1), up(b, p, 1), up(b, q, 1), up(a, q, 1), lip ? 0xff8a3c : hex)); quad(up(a, -H), up(b, -H), up(b, -H, 1), up(a, -H, 1), 0xd5e4f5); quad(up(b, H), up(a, H), up(a, H, 1), up(b, H, 1), 0xd5e4f5); }
+    quad(up(k.len, -H), up(k.len, H), up(k.len, H, 1), up(k.len, -H, 1), 0xb9cfe8); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); b.setIndex(I); b.computeVertexNormals(); const m = new THREE.Mesh(b, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.userData.noBake = true; m.raycast = NO_HIT; scene.add(m);
+  }
 }
 
 // --- 9. LAKE ---

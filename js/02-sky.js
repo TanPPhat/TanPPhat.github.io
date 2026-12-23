@@ -123,22 +123,23 @@ function blendSky(h, xmas) {
 // ---- ground
 const terrain = new THREE.Group(), terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.snow, bumpMap: TEX.snow, bumpScale: 0.05, roughness: 0.94 }); scene.add(terrain);
 { // cut into tiles so whatever is behind the camera costs nothing
-  const N = 60, snow = lin(0xeef4fc), shade = lin(0xc9d9ef), wood = lin(0xd5e2f2), rock = lin(0x66738c), rock2 = lin(0x8492ac), path = lin(0xb9c4d6), c = new THREE.Color();
+  const N = 80, sand = lin(0xb9b3a4), wet = lin(0x4d5a68), snow = lin(0xeef4fc), shade = lin(0xc9d9ef), wood = lin(0xd5e2f2), rock = lin(0x66738c), rock2 = lin(0x8492ac), path = lin(0xb9c4d6), c = new THREE.Color();
   for (let tz = 0; tz < HF.n - 1; tz += N) for (let tx = 0; tx < HF.n - 1; tx += N) {
     const w = Math.min(N, HF.n - 1 - tx), d = Math.min(N, HF.n - 1 - tz), p = [], nn = [], uv = [], col = [], ix = [], n = new THREE.Vector3();
     for (let k = 0; k <= d; k++) for (let i = 0; i <= w; i++) {
       const x = HF.x0 + tx + i, z = HF.z0 + tz + k, y = terrainY(x, z); p.push(x, y, z); n.set(terrainY(x - 1, z) - terrainY(x + 1, z), 2, terrainY(x, z - 1) - terrainY(x, z + 1)).normalize(); nn.push(n.x, n.y, n.z); uv.push(x / 7, z / 7);
       c.copy(x < -36 && z < -24 ? wood : snow).lerp(shade, clamp(0.35 + 0.35 * (Math.sin(x * 0.16 + z * 0.05) + Math.cos(z * 0.19 - x * 0.07)), 0, 0.8) * 0.6);
       const steep = 1 - n.y, cliff = smooth(clamp((steep - 0.2 + 0.09 * Math.sin(x * 1.7 + z * 2.3 + y)) / 0.14, 0, 1)); if (cliff > 0) c.lerp(Math.sin(y * 1.9 + x * 0.3) > 0 ? rock : rock2, cliff * 0.85);
-      const tr = z < -48 ? trailAt(x, z) : null; if (tr && tr.d < tr.half) c.lerp(path, 0.6); col.push(c.r, c.g, c.b);
+      const tr = z < -48 ? trailAt(x, z) : null; if (tr && tr.d < tr.half) c.lerp(path, 0.6); if (x < -80 && y < -0.2) c.lerp(sand, clamp((-0.2 - y) / 0.35, 0, 0.75)).lerp(wet, clamp((-0.6 - y) / 0.8, 0, 1)); col.push(c.r, c.g, c.b);
     }
     for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) { const a = k * (w + 1) + i, b = a + w + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix);
     const m = new THREE.Mesh(g, terrainMat); m.receiveShadow = true; m.userData.noBake = true; m.matrixAutoUpdate = false; terrain.add(m);
   }
 }
-const farSnow = new THREE.Mesh(new THREE.CircleGeometry(620, 64), new THREE.MeshStandardMaterial({ color: lin(0xdfe9f6), roughness: 1 }));
-farSnow.rotation.x = -Math.PI / 2; farSnow.position.y = -0.55; farSnow.userData.noBake = true; scene.add(farSnow);
+// the snow goes on to the horizon everywhere except out at sea
+const farSnow = new THREE.Mesh((() => { const s = new THREE.Shape(), P = []; for (let z = 610; z > -44; z -= 14) P.push([coastX(z) + 14, z]); P.push([coastX(-44) + 14, -44], [-618, -44]); for (let i = 0; i <= 60; i++) { const a = lerp(Math.PI + 0.071, TAU + Math.PI / 2 + 0.135, i / 60); P.push([Math.cos(a) * 620, Math.sin(a) * 620]); } P.forEach(([x, z], i) => i ? s.lineTo(x, -z) : s.moveTo(x, -z)); const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); return g; })(), new THREE.MeshStandardMaterial({ color: lin(0xdfe9f6), roughness: 1, side: THREE.DoubleSide }));
+farSnow.position.y = -0.55; farSnow.userData.noBake = true; scene.add(farSnow);
 
 // lake, channel and ice park are one sheet: an outline around both ovals, open where the channel joins them
 const lakeGeo = (() => {
@@ -148,15 +149,15 @@ const lakeGeo = (() => {
 const lake = new THREE.Mesh(lakeGeo, new THREE.MeshStandardMaterial({ map: TEX.ice, roughness: 0.42, metalness: 0.05 }));
 lake.position.set(LAKE.x, LAKE.y, LAKE.z); lake.receiveShadow = true; lake.userData.noBake = true; scene.add(lake);
 
-const plaza = new THREE.Mesh(new THREE.CircleGeometry(PLAZA.r, 96), new THREE.MeshStandardMaterial({ map: TEX.plaza, roughness: 0.86 }));
+const plaza = new THREE.Mesh(new THREE.CircleGeometry(1, 128).scale(PLAZA.rx, PLAZA.rz, 1), new THREE.MeshStandardMaterial({ map: TEX.plaza, roughness: 0.86 }));
 plaza.rotation.x = -Math.PI / 2; plaza.position.set(PLAZA.x, 0.07, PLAZA.z); plaza.receiveShadow = true; plaza.userData.noBake = true; scene.add(plaza);
 
 // Mountains close the horizon instead of letting the snow end in a straight edge
 {
   const r = fixedRandom(404), pos = [], nor = [], tint = [], ix = [], turn = new THREE.Matrix4(); // one mesh for the whole range
   for (let i = 0; i < 46; i++) {
-    const a = i / 46 * TAU + r() * 0.1, R = 232 + r() * 90, h = 34 + r() * 58, w = 30 + r() * 30, cx = -10, cz = -32, sides = 7 + Math.floor(r() * 3), rock = new THREE.ConeGeometry(w, h, sides, 5), P = rock.attributes.position, sd = r() * 9;
-    const cap = []; for (let k = 0; k < P.count; k++) { const x = P.getX(k), y = P.getY(k), z = P.getZ(k), q = 1 + 0.16 * Math.sin(Math.atan2(z, x) * 3 + sd + y * 0.2) * (y < h / 2 - 1 ? 1 : 0); P.setX(k, x * q); P.setZ(k, z * q); const s = smooth(clamp((y / h + 0.18 + 0.12 * Math.sin(Math.atan2(z, x) * 5 + sd)) * 4, 0, 1)); const c = lin(0x7086ae).lerp(lin(0xf2f7fe), s); cap.push(c.r, c.g, c.b); }
+    const a = i / 46 * TAU + r() * 0.1, R = 250 + r() * 90, h = 34 + r() * 58, w = 30 + r() * 30, cx = 4, cz = -20, sides = 7 + Math.floor(r() * 3), rock = new THREE.ConeGeometry(w, h, sides, 5), P = rock.attributes.position, sd = r() * 9;
+    if (seaD(cx + Math.cos(a) * R, cz + Math.sin(a) * R) > -w) continue; const cap = []; for (let k = 0; k < P.count; k++) { const x = P.getX(k), y = P.getY(k), z = P.getZ(k), q = 1 + 0.16 * Math.sin(Math.atan2(z, x) * 3 + sd + y * 0.2) * (y < h / 2 - 1 ? 1 : 0); P.setX(k, x * q); P.setZ(k, z * q); const s = smooth(clamp((y / h + 0.18 + 0.12 * Math.sin(Math.atan2(z, x) * 5 + sd)) * 4, 0, 1)); const c = lin(0x7086ae).lerp(lin(0xf2f7fe), s); cap.push(c.r, c.g, c.b); }
     rock.applyMatrix4(turn.makeRotationY(r() * 3).setPosition(cx + Math.cos(a) * R, h / 2 - 4, cz + Math.sin(a) * R)); const b = pos.length / 3; for (const v of P.array) pos.push(v); for (const v of rock.attributes.normal.array) nor.push(v); tint.push(...cap); for (const v of rock.index.array) ix.push(v + b);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, farRockMat()); m.userData.noBake = true; m.matrixAutoUpdate = false; m.raycast = NO_HIT; scene.add(m);

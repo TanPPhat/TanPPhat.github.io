@@ -9,9 +9,12 @@ player.task = null; player.wantSeat = null; player.pace = 4.4; player.locked = f
 const keys = {};
 const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || ''), EMOTE_KEYS = Object.keys(EMOTES);
 window.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return; if (typing(e)) { if (e.key === 'Escape') e.target.blur(); return; } keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (e.repeat) return;
-  if (menuPick && /^Digit[1-8]$/.test(e.code)) chooseMenu(+e.code[5] - 1); else if (menuPick && e.code === 'Escape') closeMenu(); else if (e.code === 'KeyE') act(0); else if (e.code === 'KeyF') act(1); else if (e.code === 'KeyG') layDown(); else if (e.code === 'KeyX') throwIt(); else if (e.code === 'Space') hop(); else if (e.code === 'KeyH') toggleBare(); else if (e.code === 'KeyV') nextView(); else if (e.code === 'Enter' && net.on && e.target === document.body) { openPop('room-panel', true); $('chat-in').focus(); e.preventDefault(); } else if (/^Digit[1-8]$/.test(e.code)) emote(EMOTE_KEYS[+e.code[5] - 1]); else if (e.code === 'Escape') openPop('');
+  if (e.ctrlKey || e.metaKey || e.altKey) return; if (typing(e)) { if (e.key === 'Escape') { e.target.blur(); if (upClose() && !maker.on) closePanels(); } return; } if (maker.on) { if (e.key === 'Escape') maker.skip(); return; } if (e.code === 'Tab' && (upClose() || play.scope)) { e.preventDefault(); if (!e.repeat) openPop('gear-panel'); return; } keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (e.repeat) return;
+  if (menuPick && /^Digit[1-8]$/.test(e.code)) chooseMenu(+e.code[5] - 1); else if (e.code === 'Escape') pauseKey(); else if (e.code === 'KeyE') act(0); else if (e.code === 'KeyF') act(1); else if (e.code === 'KeyG') layDown(); else if (e.code === 'KeyX') throwIt(); else if (e.code === 'Space') hop(); else if (e.code === 'KeyH') toggleBare(); else if (e.code === 'KeyV') nextView(); else if (e.code === 'Enter' && net.on && e.target === document.body) { openPop('room-panel', true); $('chat-in').focus(); e.preventDefault(); } else if (/^Digit[1-8]$/.test(e.code)) emote(EMOTE_KEYS[+e.code[5] - 1]);
+  if (e.code !== 'Escape' && ownsMouse() && !cam.locked) lockMouse(); // any key picks the game up again
 });
+function closePanels() { if (menuPick) closeMenu(); closeInspector(); openPop(''); }
+function pauseKey() { if (cam.locked || performance.now() - (cam.freedAt || -999) < 300) return; if (panelOpen()) return closePanels(); if (play.scope) return void stopTask(); openPop('set-panel', true); } // while the mouse is held the browser itself takes Esc, and pointerlockchange opens the panel
 window.addEventListener('keyup', e => { if (e.key === 'Meta') for (const k in keys) keys[k] = false; keys[e.code] = false; }); // macOS drops keyups while Cmd is held
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
@@ -23,41 +26,49 @@ function* playerSit(seat) {
 }
 function* sitting(seat) { for (;;) { const g = player.gear; if (g === 'book') setGear(player, 'openbook'); player.pose = isDrink(g) ? 'sip' : FOOD[g] ? 'nibble' : g === 'openbook' ? 'study' : seat.tag === 'fire' || seat.tag === 'camp' ? 'warm' : seat.tag === 'desk' ? 'desk' : 'sit'; player.status = isDrink(g) ? 'nhấp từng ngụm ' + GOODS[g].n + ' ' + GOODS[g].i : FOOD[g] ? 'đang ăn ' + GOODS[g].n + ' ' + GOODS[g].i : g === 'openbook' ? 'đang đọc sách 📖' : ''; yield; } }
 function* playerStand() { const s = player.seat; yield* standUp(player); if (s && s.by === player) s.by = null; setSitButton(); }
-function goSit(seat) { if (seat.by && seat.by !== player) return showToast('Ghế này đang có người ngồi rồi!'); if (seat === player.seat) return toggleSit(); stopNav(player); player.wantSeat = seat;
+function goSit(seat) { if (hooves()) return; if (player.gear.startsWith('trolley')) layDown(true); if (seat.by && seat.by !== player) return showToast('Ghế này đang có người ngồi rồi!'); if (seat === player.seat) return toggleSit(); stopNav(player); player.wantSeat = seat;
   const from = player.seat; if (player.locked || from && player.pose === 'idle') return; if (!from) stopTask(); player.task = from ? (function* () { yield* leaveSeat(); yield* playerSit(seat); })() : playerSit(seat); showToast('Đang đi tới ghế…'); }
 function toggleSit() {
+  if (player.hoof) return;
   if (player.seat) { if (player.pose !== 'idle') player.task = leaveSeat(); return; }
   let best = null, bd = 16; for (const s of SEATS) { if (!s.ap || s.by) continue; const d = dist2D(s, player); if (d < bd) { bd = d; best = s; } } best ? goSit(best) : showToast('Không có ghế trống gần đây');
 }
 $('act-e').addEventListener('click', () => act(0)); $('act-f').addEventListener('click', () => act(1)); $('act-g').addEventListener('click', () => layDown()); $('act-x').addEventListener('click', throwIt); $('menu-close').addEventListener('click', closeMenu);
 
-// a new coat colour in a room: build the visitor again with it
-function repaintPlayer(coat) { if (player.coat === coat) return; const old = player.rig, was = player.gear; player.coat = coat; scene.remove(old.root); player.rig = buildPerson(player); wearEyes(player.rig); player.rig.root.updateMatrixWorld = function (f) { if (this.visible) protoUpdate.call(this, f); }; scene.add(player.rig.root); old.body.geometry.dispose(); setGear(player, was); }
-
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 32), new THREE.MeshBasicMaterial({ color: lin(0xffc94d), transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); ring.rotation.x = -Math.PI / 2; ring.userData.noBake = true; scene.add(ring);
 function settle() { if (cam.fresh === false || cam.touched > 0) { cam.fresh = false; return; } cam.fresh = false; if (cam.mode === 'follow' && cam.follow === player && cam.pitch < 0.2) cam.tween = { yaw: cam.yaw, pitch: 0.34, t: 2.2 }; } // the page opens on a low view through the gate; the first step lifts the camera to a walking view
 function playerGo(x, z) {
-  if (player.locked) return showToast('Đang trên cáp kéo, chờ tới đỉnh đã!'); settle();
+  if (player.aloft) return; if (player.locked) return showToast('Đang trên cáp kéo, chờ tới đỉnh đã!'); settle();
   player.wantSeat = null; const go = () => { if (goTo(player, x, z, keys.ShiftLeft ? 8 : 5.6)) { const g = player.nav.goal; ring.position.set(g.x, groundY(g.x, g.z) + 0.05, g.z); ring.material.opacity = 0.95; } else showToast('Chỗ đó không đi tới được'); };
   if (player.seat) player.task = (function* () { yield* leaveSeat(); go(); })(); else { stopTask(); go(); }
 }
 
+// nobody runs up a slope as fast as on the flat
+const climbing = (a, dx, dz) => clamp(1 - 0.95 * Math.max(0, hillAt(a.x, a.z, dx, dz) - 0.04), 0.4, 1);
+// on skis the body follows the slope and leans into the curve
+function skiLean(n, dt) {
+  const on = n.gear === 'skis' && !n.seat && !n.task && !n.anchored; if (!on) { if (n.skiing) { n.skiing = false; n.pitch = n.lean = 0; } return; } n.skiing = true;
+  const v = Math.hypot(n.vx, n.vz), h = v > 0.4 ? Math.atan2(n.vx, n.vz) : n.yaw, d = n.wasDir === undefined ? 0 : wrapAngle(h - n.wasDir) / Math.max(dt, 0.001); n.wasDir = h; n.lean = damp(n.lean || 0, v > 3 ? clamp(d * v * 0.034, -0.5, 0.5) : 0, 6, dt); n.pitch = damp(n.pitch || 0, n.fly ? 0.06 : clamp(-Math.atan(hillAt(n.x, n.z, Math.sin(n.yaw), Math.cos(n.yaw))), -0.5, 0.6), 7, dt);
+}
 function updatePlayer(dt) {
   player.dt = dt; if (player.speechT > 0 && (player.speechT -= dt) <= 0) player.speech = ''; const g = player.gear; let mx = 0, mz = 0; if (keys.KeyW || keys.ArrowUp) mz--; if (keys.KeyS || keys.ArrowDown) mz++; if (keys.KeyA || keys.ArrowLeft) mx--; if (keys.KeyD || keys.ArrowRight) mx++;
   if (cam.mode === 'first') { const turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0); if (turn) { mx += turn; cam.yaw += turn * 2.1 * dt; cam.tween = null; cam.touched = time; } } // the arrow keys turn the head
+  if (maker.on) mx = mz = 0; keepPlace();
   if (stick.on) { mx += stick.x; mz += stick.y; } const push = Math.min(1, Math.hypot(mx, mz));
   if ((mx || mz) && cam.mode === 'free' && !play.scope) { const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), v = clamp(cam.dist * 0.8, 9, 40) * (keys.ShiftLeft || keys.ShiftRight ? 2.4 : 1) * dt; cam.tween = null; cam.touched = time; cam.want.x = clamp(cam.want.x + (mx * c + mz * s) * v, WORLD.x0 + 6, WX1 - 6); cam.want.z = clamp(cam.want.z + (-mx * s + mz * c) * v, WORLD.z0 + 6, WZ1 - 6); cam.want.y = damp(cam.want.y, terrainY(cam.want.x, cam.want.z) + 1.5, 6, dt); mx = mz = 0; } // the camera flies, the figure stays
   else if ((mx || mz) && cam.follow !== player && !play.scope) setFollow(player);
-  const ice = onIce(player), slope = terrainY(player.x, player.z) > 0.6; player.drive = null; player.grip = ice && !player.nav ? g === 'skates' ? (mx || mz ? 2.6 : 0.95) : 1.5 : 11;
-  if ((mx || mz) && !player.locked) {
+  const ice = onIce(player); player.drive = null; player.grip = ice && !player.nav ? g === 'skates' ? (mx || mz ? 2.6 : 0.95) : 1.5 : 11;
+  if ((mx || mz) && !player.locked && !player.aloft) {
     settle();
-    if (player.seat) { if (player.pose !== 'idle') player.task = leaveSeat(); }
-    else if (player.pose !== 'floor') { if (player.task) stopTask(); stopNav(player); const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), wx = mx * c + mz * s, wz = -mx * s + mz * c, l = Math.hypot(wx, wz); let v = keys.ShiftLeft || keys.ShiftRight ? 8 : 5; if (g === 'skates') v = ice ? 8.5 : 2.6; if (g === 'skis') v = slope ? 9.5 : 4; if (g === 'tray' || g === 'trayDone') v = Math.min(v, 4); if (push < 1) v *= push; player.drive = { x: wx / l * v, z: wz / l * v }; }
+    if (player.ride) { if (TRAIN.stop < 0) { if (!player.ride.out && time - (play.told || -9) > 5) { play.told = time; showToast(`Tàu đang chạy, còn ${Math.ceil(TRAIN.left)} giây tới ${STOPS[TRAIN.to]}. Bấm E để xuống ở đó`); } } else if (!player.ride.out) { player.ride.out = true; player.task = leaveSeat(); } }
+    else if (player.seat) { if (player.pose !== 'idle') player.task = leaveSeat(); }
+    else if (player.pose !== 'floor') { if (player.task) stopTask(); stopNav(player); const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), wx = mx * c + mz * s, wz = -mx * s + mz * c, l = Math.hypot(wx, wz); let v = (keys.ShiftLeft || keys.ShiftRight ? 8 : 5) * (player.hoof ? 1.3 : 1); if (g === 'skates') v = ice ? 8.5 : 2.6; if (g === 'tray' || g === 'trayDone') v = Math.min(v, 4); if (push < 1) v *= push; v *= climbing(player, wx, wz); player.drive = { x: wx / l * v, z: wz / l * v }; }
   }
-  if (g === 'skates' && (ice || player.fly) && !player.nav && !player.seat && !player.task && !player.anchored) { const d = player.drive, l = d ? Math.hypot(d.x, d.z) || 1 : 1; player.drive = null; glideOn(player, dt, d ? d.x / l : 0, d ? d.z / l : 0); }
+  if ((g === 'skates' && (ice || player.fly) || g === 'skis') && !player.nav && !player.seat && !player.task && !player.anchored) { const d = player.drive, l = d ? Math.hypot(d.x, d.z) || 1 : 1; player.drive = null; glideOn(player, dt, d ? d.x / l : 0, d ? d.z / l : 0); }
+  skiLean(player, dt);
   player.aim = cam.mode === 'first' && !player.nav && !player.task && !player.seat && !player.anchored && !cam.tween ? cam.yaw + Math.PI : undefined; if (cam.mode === 'first' && player.drive) cam.touched = time;
   if (player.task) { if (player.task.next().done) { player.task = null; } } else if (player.nav && player.nav.failed) stopNav(player);
-  if (!player.seat && !player.anchored && !player.task) player.pose = g === 'skates' && ice && player.sp > 0.6 ? 'skate' : g === 'skis' && player.sp > 0.6 ? (slope ? 'ski' : 'glide') : isDrink(g) && player.sp < 0.2 ? 'drink' : FOOD[g] && player.sp < 0.2 ? 'nibble' : fest.cheer > 0 && player.sp < 0.2 && g === 'none' ? 'cheer' : fest.show && player.sp < 0.2 && g === 'none' ? 'watch' : 'idle';
+  if (!player.seat && !player.anchored && !player.task) player.pose = g === 'skates' && ice && player.sp > 0.6 ? 'skate' : g === 'skis' && player.sp > 0.6 ? (player.sp > 5 || player.fly ? 'ski' : 'glide') : isDrink(g) && player.sp < 0.2 ? 'drink' : FOOD[g] && player.sp < 0.2 ? 'nibble' : fest.cheer > 0 && player.sp < 0.2 && g === 'none' ? 'cheer' : fest.show && player.sp < 0.2 && g === 'none' ? 'watch' : 'idle';
   updatePlay(dt);
   ring.material.opacity = player.nav ? 0.95 : Math.max(0, ring.material.opacity - dt * 3); ring.scale.setScalar(1 + Math.sin(simTime * 6) * 0.08);
 }
@@ -69,8 +80,9 @@ const setText = (id, icon, txt) => { $(id).innerHTML = icon + ' <span class="txt
 $('btn-audio').addEventListener('click', () => music.on ? stopMusic() : startTrack(music.track)); $('btn-next').addEventListener('click', nextTune); showMusic();
 // small panels that drop down from the buttons: one at a time
 const POPS = { 'gear-panel': 'btn-gear', 'room-panel': 'btn-room', 'set-panel': 'btn-set' };
-function openPop(id, keep = false) { for (const k in POPS) { const on = k === id && (keep || !$(k).classList.contains('open')); $(k).classList.toggle('open', on); $(POPS[k]).setAttribute('aria-expanded', on); } }
+function openPop(id, keep = false) { for (const k in POPS) { const on = k === id && (keep || !$(k).classList.contains('open')); $(k).classList.toggle('open', on); $(POPS[k]).setAttribute('aria-expanded', on); } syncMouse(); }
 for (const k in POPS) $(POPS[k]).addEventListener('click', () => openPop(k));
+$('btn-resume').addEventListener('click', closePanels); const drawSounds = () => setText('btn-sounds', sounds.on ? '🔔' : '🔕', 'Chuông, pháo hoa: ' + (sounds.on ? 'Bật' : 'Tắt')); $('btn-sounds').addEventListener('click', () => { setSounds(!sounds.on); drawSounds(); if (sounds.on) setTimeout(() => chime(), 150); }); drawSounds();
 function toggleBare() { const on = document.body.classList.toggle('bare'); openPop(''); $('btn-bare').textContent = on ? '👁️' : '🙈'; $('btn-bare').title = on ? 'Hiện lại bảng điều khiển (H)' : 'Ẩn hết bảng, chỉ ngắm cảnh (H)'; }
 $('btn-bare').addEventListener('click', toggleBare);
 
@@ -80,11 +92,11 @@ function refreshInspector() { if (!inspecting) return; const i = inspecting; let
 function openInspector(info) {
   inspecting = info; const n = info.npc; $('insp-title').textContent = n ? n.name : info.name; $('insp-body').textContent = n ? n.desc : info.desc; const tags = $('insp-tags'), acts = $('insp-actions'); tags.textContent = acts.textContent = '';
   const btn = (t, f) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.addEventListener('click', f); acts.appendChild(b); };
-  if (n) { if (!n.isFriend) btn('💬 Hỏi chuyện', () => { if (n.chat || n.talking || n.pose === 'lie') return showToast(n.name + (n.chat || n.talking ? ' đang dở câu chuyện, chờ chút nha' : ' đang ngủ mà')); askPlayer(n); const show = () => { if (inspecting && inspecting.npc === n && n.speech) $('insp-body').textContent = '“' + n.speech + '”'; }; net.guest ? setTimeout(show, 700) : show(); }); btn('🎥 Đi theo ' + n.name, () => { setFollow(n); cam.wantDist = 14; }); } else { (info.channels || []).forEach(c => { const s = document.createElement('span'); s.className = 'insp-tag'; s.textContent = c; tags.appendChild(s); }); if (info.view) btn('🔭 Nhìn xuống làng', viewVillage); if (info.hasMusicPicker) TRACKS.forEach((k, i) => btn('💿 ' + k.name, () => startTrack(i))); }
-  refreshInspector(); $('inspector').classList.add('show');
+  if (n) { if (!n.isFriend) btn('💬 Hỏi chuyện', () => { if (n.chat || n.talking || n.pose === 'lie') return showToast(n.name + (n.chat || n.talking ? ' đang dở câu chuyện, chờ chút nha' : ' đang ngủ mà')); askPlayer(n); const show = () => { if (inspecting && inspecting.npc === n && n.speech) $('insp-body').textContent = '“' + n.speech + '”'; }; net.guest ? setTimeout(show, 700) : show(); }); btn('🎥 Đi theo ' + n.name, () => { setFollow(n); cam.wantDist = 14; }); } else { (info.channels || []).forEach(c => { const s = document.createElement('span'); s.className = 'insp-tag'; s.textContent = c; tags.appendChild(s); }); if (info.view) btn('🔭 Ghé mắt nhìn', () => { closeInspector(); errand('scope'); }); if (info.hasMusicPicker) TRACKS.forEach((k, i) => btn('💿 ' + k.name, () => startTrack(i))); }
+  refreshInspector(); $('inspector').classList.add('show'); syncMouse();
 }
-function viewVillage() { setFollow(null); cam.want.set(1, 5, -6); cam.wantDist = 94; cam.tween = { yaw: Math.PI + 0.02, pitch: 0.315, t: 4 }; }
-$('insp-close').addEventListener('click', () => { inspecting = null; $('inspector').classList.remove('show'); });
+function closeInspector() { inspecting = null; $('inspector').classList.remove('show'); syncMouse(); }
+$('insp-close').addEventListener('click', closeInspector);
 document.querySelectorAll('.btn[data-do]').forEach(b => b.addEventListener('click', () => { openPop(''); errand(b.dataset.do); }));
 { const box = $('emotes'); Object.keys(EMOTES).forEach((k, i) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = EMOTES[k][0]; b.title = EMOTES[k][1] + ' (' + (i + 1) + ')'; b.setAttribute('aria-label', EMOTES[k][1]); b.addEventListener('click', () => { if (k === 'rocket' || k === 'dance' || k === 'photo') openPop(''); emote(k); }); box.appendChild(b); }); }
 document.querySelectorAll('.zone-btn').forEach(b => b.addEventListener('click', () => { const z = ZONES[b.dataset.zone]; document.querySelectorAll('.zone-btn').forEach(o => o.classList.toggle('active', o === b)); setFollow(null); cam.want.set(z.x, terrainY(z.x, z.z) + 1.5, z.z); cam.wantDist = z.camDist * (camera.aspect < 0.8 ? 1.35 : 1); cam.tween = { yaw: z.yaw === undefined ? 0.45 : z.yaw, pitch: z.pitch === undefined ? 0.42 : z.pitch, t: 2.2 }; openInspector(z); }));
@@ -118,7 +130,7 @@ function tuneQuality(raw) {
 }
 
 // ---- time of day: the village runs on the visitor's clock; these buttons only move it
-const TIME_BTN = { live: () => { useRealTime(); showToast('🕒 Làng chạy theo giờ máy của bạn'); }, aurora: () => { setVillageTime(22, 10); weather.snow = 0.1; showToast('🌌 22:10, trời quang có cực quang'); }, sunset: () => { setVillageTime(17, 12); showToast('🌅 17:12, mặt trời sắp lặn'); }, day: () => { setVillageTime(9, 20); showToast('❄️ 9:20, buổi sáng trong làng'); }, noel: () => { setVillageTime(23, 59, 38, [24, 12]); if (!music.on && !music.ctx && musicSaved.on === undefined) startTrack(0, true); setFollow(player); if (dist2D(player, PLAZA) > 16) playerGo(2, 14); showToast('🎆 Còn 22 giây nữa là Giáng Sinh, nhìn lên trời nha!'); } };
+const TIME_BTN = { live: () => { useRealTime(); showToast('🕒 Làng chạy theo giờ máy của bạn'); }, aurora: () => { setVillageTime(22, 10); weather.snow = 0.1; showToast('🌌 22:10, trời quang có cực quang'); }, sunset: () => { setVillageTime(17, 12); showToast('🌅 17:12, mặt trời sắp lặn'); }, day: () => { setVillageTime(9, 20); showToast('❄️ 9:20, buổi sáng trong làng'); }, noel: () => { setVillageTime(23, 59, 38, [24, 12]); if (!music.on && musicSaved.on === undefined) startTrack(0, true); setFollow(player); if (dist2D(player, PLAZA) > 16) playerGo(2, 14); showToast('🎆 Còn 22 giây nữa là Giáng Sinh, nhìn lên trời nha!'); } };
 function markTime(k) { for (const b in TIME_BTN) $('btn-time-' + b).classList.toggle('active', b === k); }
 for (const k in TIME_BTN) $('btn-time-' + k).addEventListener('click', () => { if (net.guest) return showToast('Giờ trong phòng do chủ phòng chỉnh, để mọi người cùng xem một cảnh'); if (k === 'noel') openPop(''); TIME_BTN[k](); markTime(k); blendSky(hourOf(villageNow()), false); });
 let hudT = 0; const two = v => String(v).padStart(2, '0');
@@ -141,7 +153,7 @@ const NAMES = [['near', 'Tên: Khi lại gần'], ['all', 'Tên: Luôn hiện'],
 $('btn-names').addEventListener('click', () => { names = (names + 1) % 3; try { localStorage.setItem('lang.ten', NAMES[names][0]); } catch (e) { /* private window */ } setText('btn-names', '🏷️', NAMES[names][1]); }); setText('btn-names', '🏷️', NAMES[names][1]);
 function wantsTag(a, d) { // 0: nothing, 1: name and speech
   if (a.isFriend) return names === 2 ? !!a.speech && d < 60 : d < 60; if (a.isPlayer) return cam.mode !== 'first' && (names === 1 || names === 0 && !!a.speech && d < 60); if (names === 1) return d < 80; if (names === 2) return false;
-  const me = dist2D(a, player), on = a.tag.near ? 1.25 : 1; return d < 15 * on || me < 5.5 * on && d < 42 || a === cam.follow && d < 42;
+  if (play.scope) return dist2D(a, cam.at) < 9; const me = dist2D(a, player), on = a.tag.near ? 1.25 : 1; return d < 15 * on || me < 5.5 * on && d < 42 || a === cam.follow && d < 42;
 }
 let nearT = 0; const nearest = new Set();
 function updateTags() {
@@ -234,7 +246,7 @@ const small = []; let smallT = 0;
 function listSmall(people) {
   const s = new THREE.Sphere(), beasts = new Set(BEASTS.map(b => b.rig.root)); (function visit(o, dyn) { if (people.has(o) || beasts.has(o)) return; dyn = dyn || !!o.userData.dyn; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.parent !== scene && o.parent !== terrain && o.frustumCulled && (dyn || o.material.map)) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); small.push({ o, r: s.radius, cast: o.castShadow }); } for (const c of o.children) visit(c, dyn); })(scene, false);
 }
-function cullSmall(dt) { if ((smallT -= dt) > 0) return; smallT = 0.2; const c = camera.position; for (const s of small) { const e = s.o.matrixWorld.elements, k = s.r / Math.max(1, Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z)) * (MAXED ? 5 : 1); s.o.layers.mask = k > (s.o.layers.mask ? 0.003 : 0.0037) ? 1 : 0; s.o.castShadow = s.cast && k > (s.o.castShadow ? 0.015 : 0.019); } }
+function cullSmall(dt) { if ((smallT -= dt) > 0) return; smallT = 0.2; const c = camera.position; for (const s of small) { const e = s.o.matrixWorld.elements, k = s.r / Math.max(1, Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z)) * (play.scope ? 26 / glass.fov : 1) * (MAXED ? 5 : 1); s.o.layers.mask = k > (s.o.layers.mask ? 0.003 : 0.0037) ? 1 : 0; s.o.castShadow = s.cast && k > (s.o.castShadow ? 0.015 : 0.019); } }
 // warm light on the snow under every street lamp; the few real lights follow the camera, these are always there
 let poolMat = null;
 function layPools() {
@@ -251,15 +263,15 @@ function updateLights(dt, t) {
   LIGHT_SPOTS.sort((a, b) => a.d - b.d); const want = LIGHT_SPOTS.slice(0, lightPool.length);
   for (const p of lightPool) if (p.spot && !want.includes(p.spot)) { p.k -= dt * 3; if (p.k <= 0) { p.spot.used = false; p.spot = null; } } else if (p.spot) p.k = Math.min(1, p.k + dt * 2.5);
   for (const s of want) if (!s.used) { const p = lightPool.find(q => !q.spot); if (!p) break; p.spot = s; p.k = 0; s.used = true; p.l.position.set(s.x, s.y, s.z); p.l.color.copy(s.color); p.l.distance = s.range; }
-  const roofed = upClose() && cam.indoor; for (const p of lightPool) p.l.intensity = p.spot ? p.spot.power * smooth(clamp(p.k, 0, 1)) * (roofed && p.spot.in ? Math.max(mode.lamp, 0.75) : mode.lamp) * (1 + p.spot.flicker * (Math.sin(t * 11) * 0.09 + Math.sin(t * 17.3) * 0.06)) : 0;
+  for (const p of lightPool) if (p.spot && p.spot.car !== undefined) p.l.position.set(p.spot.x, p.spot.y, p.spot.z); const roofed = upClose() && cam.indoor; for (const p of lightPool) p.l.intensity = p.spot ? p.spot.power * smooth(clamp(p.k, 0, 1)) * (roofed && p.spot.in ? Math.max(mode.lamp, 0.75) : mode.lamp) * (1 + p.spot.flicker * (Math.sin(t * 11) * 0.09 + Math.sin(t * 17.3) * 0.06)) : 0;
 }
 function updateProps(dt, t) {
   for (const d of DOORS) { let near = false; for (const a of actors) if (Math.abs(a.x - d.x) < 2.6 && Math.abs(a.z - d.z) < 2.6) { near = true; break; } d.open = near ? 0.8 : Math.max(0, d.open - dt); const a = d.open > 0 ? 1.4 : 0; d.L.rotation.y = damp(d.L.rotation.y, -a, 7, dt); d.R.rotation.y = damp(d.R.rotation.y, a, 7, dt); }
   let gate = false; for (const a of actors) if (Math.abs(a.x) < 3 && Math.abs(a.z - 28.8) < 4.6) { gate = true; break; } barrier.k = damp(barrier.k, gate ? 1 : 0, 5, dt); barrier.o.rotation.z = -1.42 * barrier.k; const sawing = npcs[4].pose === 'saw'; sawPlank.visible = sawing; if (sawing) { sawBlade.rotation.x += dt * 24; sawPlank.position.z = -2.1 + Math.sin(t * 1.3) * 0.22; }
   for (const p of animated) {
     if (p.type === 'spin') p.o.rotation.y += dt * p.speed; else if (p.type === 'beacon') { const r = Math.sin(t * 3.4) > 0; p.o.material.color.copy(r ? RED : BLUE); p.o.material.emissive.copy(r ? RED : BLUE); }
-    else if (p.type === 'fire') { p.f1.scale.set(1 + Math.sin(t * 9) * 0.1, 1 + Math.sin(t * 11.3) * 0.15, 1 + Math.cos(t * 8) * 0.1); p.f2.scale.set(1 + Math.cos(t * 13) * 0.12, 1 + Math.sin(t * 15) * 0.18, 1); p.f1.rotation.y = t * 1.3; const h = 4.8 + Math.sin(t * 10) * 0.35; p.halo.scale.set(h, h, 1); for (const e of p.embers) { const u = (t * 0.45 + e.ph) % 1; e.e.position.set(e.rx + Math.sin(t * 3 + e.ph * 9) * 0.25, 0.8 + u * 3.6, e.rz); e.e.scale.setScalar(1 - u); } }
-    else if (p.type === 'hearth') { p.f1.scale.set(1 + Math.sin(t * 9.3) * 0.1, 1 + Math.sin(t * 12.1) * 0.16, 1); p.f2.scale.set(1, 1 + Math.sin(t * 15.7) * 0.2, 1); p.f1.rotation.y = t; const h = p.size || (p.size = p.halo.scale.x); p.halo.scale.setScalar(h * (1 + Math.sin(t * 10.7) * 0.06)); }
+    else if (p.type === 'fire') { const h = 4.8 + Math.sin(t * 10) * 0.35; p.halo.scale.set(h, h, 1); for (const e of p.embers) { const u = (t * 0.45 + e.ph) % 1; e.e.position.set(e.rx + Math.sin(t * 3 + e.ph * 9) * 0.25, 0.8 + u * 3.6, e.rz); e.e.scale.setScalar(1 - u); } }
+    else if (p.type === 'fn') p.f(dt, t); else if (p.type === 'hearth') { const h = p.size || (p.size = p.halo.scale.x); p.halo.scale.setScalar(h * (1 + Math.sin(t * 10.7) * 0.06)); }
     else if (p.type === 'eq') p.bars.forEach((b, i) => { b.scale.y = 0.3 + Math.abs(Math.sin(t * 4.6 + i * 0.85) * Math.sin(t * 2.1 + i * 0.4)) * 0.95; b.position.y = 2.2 + b.scale.y; });
     else if (p.type === 'steam') for (const s of p.puffs) { const u = (t * 0.28 + s.ph / 3.3) % 1; s.p.position.set((s.x || 0) + Math.sin(u * 5 + s.ph) * 0.35, p.y + u * 3.4, s.z || 0); const k = 0.9 + u * 2; s.p.scale.set(k, k, 1); s.p.material.opacity = 0.26 * Math.sin(u * Math.PI); }
     else if (p.type === 'belt') { const u = (t * 0.07 + p.ph) % 1; p.o.position.set(p.x, p.y, lerp(p.z0, p.z1, u)); p.o.scale.setScalar(Math.min(1, u * 9, (1 - u) * 9)); } else if (p.type === 'candles') p.fl.forEach((f, i) => f.scale.set(1, 1.35 + Math.sin(t * 9 + i * 2) * 0.28, 1)); else if (p.type === 'screen') p.o.material.color.setScalar(0.82 + Math.sin(t * 7 + p.ph * 3) * 0.14);
@@ -270,23 +282,27 @@ function updateProps(dt, t) {
 }
 function updateClock(dt, t) {
   const d = villageNow(), m = d.getMinutes() + d.getSeconds() / 60, h = d.getHours() % 12 + m / 60; for (const [hh, mm] of CLOCK.hands) { hh.rotation.z = -h / 12 * TAU; mm.rotation.z = -m / 60 * TAU; } CLOCK.face.emissiveIntensity = 0.12 + mode.lamp * 0.62;
-  const hour = d.getHours(); if (CLOCK.hour !== undefined && hour !== CLOCK.hour && d.getMinutes() === 0) { CLOCK.ring = (hour % 12 || 12); CLOCK.next = 0; } CLOCK.hour = hour;
+  const hour = d.getHours(), min = d.getMinutes(), sec = d.getSeconds(); if (CLOCK.hour !== undefined && hour !== CLOCK.hour && min === 0) { CLOCK.ring = (hour % 12 || 12); CLOCK.next = 0; CLOCK.tune = null; if (!show12.on && !(hour === 0 && sec < 5)) showToast(`🔔 ${hour} giờ đúng, chuông tháp đồng hồ đang đổ ${hour % 12 || 12} tiếng`); } CLOCK.hour = hour;
+  // like the bells in London: a phrase on every quarter, all four of them just before the hour, then one stroke for each hour
+  const q = min === 59 && sec >= 47 ? 4 : min % 15 === 0 && min > 0 && sec < 3 ? min / 15 : 0, key = q ? hour + ':' + q : ''; if (q && CLOCK.told !== key) { CLOCK.told = key; CLOCK.tune = { n: 0, len: q * 4, from: [0, 0, 4, 12, 4][q], t: 0 }; }
+  if (CLOCK.tune && (CLOCK.tune.t -= dt) <= 0) { const u = CLOCK.tune, k = QUARTERS[(u.from + u.n) % 20]; chime(k, 0.05); u.n++; u.t = u.n % 4 === 0 ? 1.05 : 0.62; if (u.n >= u.len) CLOCK.tune = null; }
   if (CLOCK.ring > 0 && (CLOCK.next -= dt) <= 0) { CLOCK.ring--; CLOCK.next = 2.1; CLOCK.swing = 1; chime(); } CLOCK.swing = Math.max(0, (CLOCK.swing || 0) - dt * 0.35); CLOCK.bell.rotation.z = Math.sin(t * 5) * 0.5 * CLOCK.swing;
 }
-// a bell stroke, only when the visitor has turned sound on
-function chime(f = 196, vol = 0.09) { if (!soundReady()) return; const audio = music.ctx, now = audio.currentTime; [[1, 1], [2.0, 0.5], [2.4, 0.35], [3.0, 0.22], [4.2, 0.12]].forEach(([k, v]) => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol * v, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + 3.4 / Math.sqrt(k)); o.connect(g); g.connect(music.fx); o.start(now); o.stop(now + 3.6); }); }
+// a bell stroke: louder near the tower, still there from the far end of the village
+const QUARTERS = [415.3, 369.99, 329.63, 246.94, 329.63, 415.3, 369.99, 246.94, 329.63, 369.99, 415.3, 329.63, 415.3, 329.63, 369.99, 246.94, 246.94, 369.99, 415.3, 329.63];
+function chime(f = 164.8, vol = 0.16) { if (!soundReady()) return; vol *= clamp(1.25 - Math.hypot(cam.at.x - TOWER.x, cam.at.z - TOWER.z) / 130, 0.28, 1); const audio = music.ctx, now = audio.currentTime; [[1, 1], [2.0, 0.5], [2.4, 0.35], [3.0, 0.22], [4.2, 0.12]].forEach(([k, v]) => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol * v, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + 3.4 / Math.sqrt(k)); o.connect(g); g.connect(music.fx); o.start(now); o.stop(now + 3.6); }); }
 const RED = lin(0xff3b30), BLUE = lin(0x3fa9f5);
 // people and animals nobody can see (shadow included) cost nothing: no bones, no draw calls
 const cullF = new THREE.Frustum(), cullM = new THREE.Matrix4(), cullS = new THREE.Sphere(), protoUpdate = THREE.Object3D.prototype.updateMatrixWorld;
 for (const a of [...actors, ...BEASTS]) a.rig.root.updateMatrixWorld = function (f) { if (this.visible) protoUpdate.call(this, f); };
 function cullCrowd() {
   camera.updateMatrixWorld(); cullF.setFromProjectionMatrix(cullM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const r = 1.8 + 1.5 / Math.max(0.3, SUN_DIR.y);
-  for (const a of actors) { const p = a.rig.root.position; cullS.center.set(p.x, p.y + 1.2, p.z); cullS.radius = r; const see = cullF.intersectsSphere(cullS) && !inTheWay(a); if (see && !a.rig.root.visible) animate(a, 0.5, time); a.rig.root.visible = see; if (see) { const c = camera.position, far = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; a.rig.body.castShadow = MAXED || far < 3600; } }
+  for (const a of actors) { const p = a.rig.root.position; cullS.center.set(p.x, p.y + 1.2, p.z); cullS.radius = r; const see = cullF.intersectsSphere(cullS) && !inTheWay(a); if (see && !a.rig.root.visible) animate(a, 0.5, time); a.rig.root.visible = see; if (see) { const c = camera.position, far = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; a.rig.body.castShadow = MAXED || far < 3600 || play.scope && dist2D(a, cam.at) < 40; } }
   for (const a of BEASTS) { const o = a.rig.root; if (!o.visible) continue; cullS.center.copy(o.position); cullS.radius = r; o.visible = cullF.intersectsSphere(cullS); }
 }
 
 let time = 0, shadowT = 1; const clock = new THREE.Clock();
-function simulate(dt) { time += dt; updatePlayer(dt); moveFriends(dt); updateVillage(dt); updateItems(dt); updateDrifts(dt); }
+function simulate(dt) { time += dt; updateTrain(dt); updatePlayer(dt); moveFriends(dt); updateVillage(dt); carryRiders(dt); updateItems(dt); updateDrifts(dt); }
 function tick(dt) {
   net.drawn = performance.now();  simulate(dt); for (const a of actors) if (a.rig.root.visible || a.isPlayer) animate(a, dt, time); else { placeBody(a, dt); if (a.wave > 0) a.wave -= dt; }
   updateProps(dt, time); updateClock(dt, time); updateAnimals(dt, time); updateCamera(dt); cullCrowd(); cullSmall(dt); drawSteam(); updateFest(dt, time); updateSky(dt, time, camera.position); updateLights(dt, time); shadowT += dt; renderer.shadowMap.autoUpdate = false; if (lite ? (odd = !odd) : shadowT > 0.0125) { shadowT = 0; renderer.shadowMap.needsUpdate = true; } // sixty shadows a second are enough on a fast screen
@@ -296,7 +312,7 @@ function frame() { requestAnimationFrame(frame); const raw = clock.getDelta(); t
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
 { let q = 0; try { q = Math.max(0, QUALITY.findIndex(k => k[0] === localStorage.getItem('lang.net'))); } catch (e) { /* private window */ } setQuality(q, false); }
-measureTops(); unflicker(scene); bakeStatics(); startNet(); markTime(vclock.live ? 'live' : ''); updateCamera(1); blendSky(hourOf(villageNow()), false);
+lightFlames(); measureTops(); unflicker(scene); bakeStatics(); comeBack(); startNet(); { const v = recall('lang.goc2'); if (v === 'first' || v === 'third') setView(v, false); } markTime(vclock.live ? 'live' : ''); updateCamera(1); blendSky(hourOf(villageNow()), false);
 if (DEBUG) window.__v = { BEASTS, BIRDS, OWL, skein, startShow, flySleigh, launch, show12, FW, fwPts, crumbs, banner, THREE, tick, scene, camera, renderer, cam, actors, npcs, player, SOLIDS, SPOTS, SEATS, badPlaces, simStats, clearance, segClear, snapGoal, findPath, goTo, simulate, seedRandom, village, cafe, seek, SLED, RAMPS, rampAt, iceAt, inRun, CONES, tall, PARK_RUNS, PARK_LOOPS, downRun, flight, BODY_R, NAV_R, groundY, reach, cost, GN, posX, posZ, setVillageTime, useRealTime, villageNow, weather, mode, fest, fam, net, play, music, SONGS, TRACKS, makeSynth, ITEMS, DRIFTS, addItem, layDown, throwIt, chooseMenu, topAt, GOODS, mess, BINS, choices, act, errand, emote, DO, sync, PLACES, placeIx, world, roomPulse, toLive, toPuppets, LOOKOUT, FEAST, vclock, TABLES, STALLS, keys, lightPool, coplanarPairs, setGear, book, ACTS, BEDS, CLOCK, trailAt, terrainY, slopeAt, POSES, updateSky, say, setFollow, setView, stick, upClose, openWay, houseAt, lens, hop, setQuality, setRatio, goSit, playerGo, toggleSit, updateCamera, animate, LIGHT_SPOTS, ROOFS, onRoad, CAST, HIDES, perform, freeAll, get time() { return time; } };
 if (!new URLSearchParams(location.search).has('noloop')) frame();
 $('boot').classList.add('done'); setTimeout(() => $('boot').remove(), 700); window.__villageReady = true;

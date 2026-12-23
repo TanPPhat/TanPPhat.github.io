@@ -6,7 +6,7 @@ if (typeof THREE === 'undefined') { window.__villageStop = true; document.getEle
 // 1. HELPERS, ZONES & GROUND HEIGHT
 // =========================================================
 const DEBUG = new URLSearchParams(location.search).has('debug');
-const TAU = Math.PI * 2, WORLD = { x0: -114, z0: -146, size: 228 }, WX1 = WORLD.x0 + WORLD.size, WZ1 = WORLD.z0 + WORLD.size;
+const TAU = Math.PI * 2, WORLD = { x0: -148, z0: -160, size: 304 }, WX1 = WORLD.x0 + WORLD.size, WZ1 = WORLD.z0 + WORLD.size;
 const COARSE = window.matchMedia('(pointer: coarse)').matches;
 let MAXED = false; // the "Max" setting: everything drawn, at any distance
 
@@ -26,7 +26,7 @@ const dist2D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const ZONES = {
   plaza: {
-    name: 'Quảng Trường & Sân Khấu', x: 0, z: 4, camDist: 36,
+    name: 'Quảng Trường & Sân Khấu', x: 3, z: 4, camDist: 42,
     desc: 'Trung tâm làng: cây thông 6 tầng, lò sưởi ngoài trời với 4 băng ghế đôi, và sân khấu nơi Lofi Girl ngồi học còn Mixi DJ đứng bàn mix.',
     channels: ['#cổng-cây-thông', 'Sân Khấu Giáng Sinh', 'Chuyện Bên Lò Sưởi', 'Gác Radio Mixi']
   },
@@ -61,8 +61,8 @@ const ZONES = {
     channels: ['#đền-nến-cổ', '#lời-nguyện-trăng-non']
   },
   ski: {
-    name: 'Đồi Trượt Tuyết', x: 45, z: -33, camDist: 46,
-    desc: 'Lấy ván ở trạm chân đồi, móc cáp kéo lên đỉnh, rồi lách qua 5 cờ xuống dốc.',
+    name: 'Núi Trượt Tuyết', x: 64, z: -46, camDist: 74, yaw: -0.62, pitch: 0.36,
+    desc: 'Dốc dài gấp đôi, cao 24 mét. Lấy ván ở trạm chân núi, móc cáp kéo lên đỉnh rồi lách cờ mà xuống, hoặc lao qua hai bệ phóng tuyết bên phải.',
     channels: ['Đồi Trượt Tuyết', 'Trạm Ván & Gậy']
   },
   lake: {
@@ -71,9 +71,19 @@ const ZONES = {
     channels: ['Hồ Trượt Băng', 'Cầu Câu Cá Mùa Đông']
   },
   icepark: {
-    name: 'Công Viên Băng', x: 78, z: 38, camDist: 44, yaw: -0.5, pitch: 0.42,
+    name: 'Công Viên Băng', x: 88, z: 38, camDist: 62, yaw: -0.5, pitch: 0.42,
     desc: 'Trượt từ hồ qua cổng băng là tới. Có đồi cao với đường băng lao dốc, bệ phóng lớn bay qua hàng quà, bàn nhảy, sóng băng, khúc gỗ để nhảy qua và hàng cọc để lách. Space để nhảy, bấm lần nữa trên không để xoay 360°.',
     channels: ['Công Viên Băng', 'Đường Lao Dốc']
+  },
+  station: {
+    name: 'Ga Tàu Làng Giáng Sinh', x: 0, z: 82, camDist: 46, yaw: 0.35, pitch: 0.34,
+    desc: 'Cứ hai phút có một chuyến tàu hơi nước chạy vòng quanh làng: qua mặt biển, chui hầm dưới núi rồi vòng sau đồi tuyết. Lên tàu bằng phím E lúc tàu đậu. Nghe nói cột gạch giữa sân ga số 9 và số 10 hơi lạ…',
+    channels: ['Sân Ga Số 9', 'Tàu Giáng Sinh']
+  },
+  harbour: {
+    name: 'Biển & Bến Cảng', x: -98, z: 62, camDist: 56, yaw: -0.9, pitch: 0.34,
+    desc: 'Bến đá có tàu cá, cần cẩu và chợ cá nhỏ. Đi hết cầu gỗ là Ga Biển, tàu lửa ghé ngay trên mặt nước. Cuối đê có ngọn hải đăng, tối quét đèn ra khơi.',
+    channels: ['Bến Cảng', 'Ga Biển', 'Hải Đăng']
   },
   afk: {
     name: 'Nhà Trọ AFK', x: -47, z: 48, camDist: 28,
@@ -82,7 +92,7 @@ const ZONES = {
   },
   clock: {
     name: 'Tháp Đồng Hồ & Nhà Ăn Làng', x: 9, z: -16, camDist: 38, pitch: 0.2,
-    desc: 'Tháp đồng hồ kiểu Anh chạy đúng giờ máy của bạn, đổ chuông mỗi giờ (khi bật nhạc). Bên cạnh là Nhà Ăn: đói thì vào lấy khay, ngồi bàn dài ăn cùng nhau.',
+    desc: 'Tháp đồng hồ kiểu Anh chạy đúng giờ máy của bạn, mỗi 15 phút ngân một khúc, tròn giờ thì đổ chuông. Bên cạnh là Nhà Ăn: đói thì vào lấy khay, ngồi bàn dài ăn cùng nhau.',
     channels: ['Tháp Đồng Hồ', 'Nhà Ăn Làng']
   },
   market: {
@@ -103,8 +113,16 @@ const ZONES = {
 };
 
 const LAKE = { x: 42, z: 38, y: -0.06 };
-const PLAZA = { x: 1, z: 4, r: 15.5 };
-const ICEPARK = { x: 75, z: 38, rx: 13.5, rz: 12.5, foot: 88, top: 100, h: 5.2, lane: 2.6 }, RAMPS = []; // the ice park: a second sheet of ice, a hill with an ice run, ramps (06b-icepark.js)
+const PLAZA = { x: 4, z: 4, r: 17.5, rx: 25, rz: 17.5 }; // an oval square; r: its short half
+const ICEPARK = { x: 84, z: 38, rx: 22, rz: 17.5, foot: 103, top: 125, h: 11, lane: 3.4 }, RAMPS = []; // the ice park: a second sheet of ice, a hill with an ice run, ramps (06b-icepark.js)
+
+const SKIHILL = { x: 86, z: -80, h: 25, r: 38.5 }, KICKS = []; // the ski hill; KICKS: snow ramps on it {x, z, dx, dz, len, w, h}
+// ---- the sea: everything west of a wavy coast and south of the northern woods. seaD: how far out from the shore, negative on land
+const coastX = z => -98 + 4 * Math.sin(z * 0.052) + 2.4 * Math.sin(z * 0.131 + 1), seaD = (x, z) => Math.min(coastX(z) - x, z + 30 + 3.5 * Math.sin(x * 0.08)), SEA = { y: -0.75, bed: -3.4 };
+// ---- the railway: one round of a rounded rectangle about the whole village. railD: distance from the track, negative inside
+const RAIL = { cx: 7.5, cz: -24, hx: 135.5, hz: 116, R: 36 }, railD = (x, z) => { const a = Math.abs(x - RAIL.cx) - RAIL.hx + RAIL.R, b = Math.abs(z - RAIL.cz) - RAIL.hz + RAIL.R; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - RAIL.R; };
+const railSpot = (x, z) => { const a = x - RAIL.cx, b = z - RAIL.cz, u = Math.abs(a) - RAIL.hx + RAIL.R, v = Math.abs(b) - RAIL.hz + RAIL.R, sx = Math.sign(a) || 1, sz = Math.sign(b) || 1; if (u > 0 && v > 0) { const l = Math.hypot(u, v); return [RAIL.cx + sx * (RAIL.hx - RAIL.R + u / l * RAIL.R), RAIL.cz + sz * (RAIL.hz - RAIL.R + v / l * RAIL.R)]; } return u > v ? [RAIL.cx + sx * RAIL.hx, z] : [x, RAIL.cz + sz * RAIL.hz]; }; // the nearest point of the track
+const TUNNEL_H = 6.4; // where the land is higher than this on the line, the train goes underneath
 
 // ---- the lookout mountain: a flat top, steep sides, and one zigzag trail carved into the front
 const PEAK = { x: 2, z: -104, h: 31, top: 15, foot: 48, wide: 1.12 };
@@ -118,16 +136,16 @@ const trailCells = new Map(); TRAIL.forEach((p, i) => { const cx = Math.floor(p.
 // nearest trail point within ~6 units: {d, y, i} or null
 function trailAt(x, z) { const l = trailCells.get(Math.floor(x / 6) * 1000 + Math.floor(z / 6)); if (!l) return null; let b = 1e9, bi = 0; for (const i of l) { const p = TRAIL[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) { b = d; bi = i; } } return { d: Math.sqrt(b), y: TRAIL[bi].y, i: bi, half: 1.7 + TRAIL[bi].turn * 1.2 }; }
 
-function rawHeight(x, z) {
-  const dxS = (x - 50) / 23, dzS = (z + 52) / 23;
-  let h = Math.max(0, 12.8 * Math.exp(-(dxS * dxS + dzS * dzS) * 1.45) - 0.55);
+function landHeight(x, z) {
+  const dxS = (x - SKIHILL.x) / SKIHILL.r, dzS = (z - SKIHILL.z) / SKIHILL.r;
+  let h = Math.max(0, SKIHILL.h * Math.exp(-(dxS * dxS + dzS * dzS) * 1.45) - 0.55);
   const dxN = (x + 75) / 16, dzN = (z + 73) / 16;
   h += Math.max(0, 6.6 * Math.exp(-(dxN * dxN + dzN * dzN) * 1.8) - 0.4);
   const dxL = (x - LAKE.x) / 16.5, dzL = (z - LAKE.z) / 14, r2L = dxL * dxL + dzL * dzL;
   if (r2L < 1) h -= Math.min(0.32, (1 - r2L) * 0.45);
   if (x > 50 && z > 10 && z < 66) {
     const I = ICEPARK, u = (x - I.x) / (I.rx + 1.3), v = (z - I.z) / (I.rz + 1.3), r2 = Math.min(u * u + v * v, x < 66 ? ((z - I.z) / 3.95) ** 2 : 9); if (r2 < 1 && r2L >= 1) h -= Math.min(0.32, (1 - r2) * 0.45); else if (r2 < 1) h = Math.min(h, -Math.min(0.32, (1 - r2) * 0.45));
-    if (x > I.foot) h += I.h * Math.min(1, (x - I.foot) / (I.top - I.foot)) * (1 - smooth(clamp((x - 104) / 9.5, 0, 1))) * (1 - smooth(clamp((Math.abs(z - I.z) - 5) / 12, 0, 1)));
+    if (x > I.foot) h += I.h * Math.min(1, (x - I.foot) / (I.top - I.foot)) * (1 - smooth(clamp((x - I.top - 4) / 10, 0, 1))) * (1 - smooth(clamp((Math.abs(z - I.z) - 6.6) / 13, 0, 1)));
   }
   const r = Math.hypot((x - PEAK.x) / PEAK.wide, z - PEAK.z);
   if (r < PEAK.foot) {
@@ -135,6 +153,13 @@ function rawHeight(x, z) {
     h = Math.max(h, PEAK.h * lerp(t, smooth(t), 0.4) + crag * mid);
   }
   const tr = trailAt(x, z); if (tr) { const w = 1 - smooth(clamp((tr.d - tr.half - 0.3) / 2.7, 0, 1)); h = lerp(h, tr.y, w); }
+  return h;
+}
+function rawHeight(x, z) {
+  let h = landHeight(x, z); const sd = seaD(x, z), rd = Math.abs(railD(x, z)); if (sd > -7) h = lerp(h, SEA.bed, smooth(clamp((sd + 7) / 12, 0, 1)));
+  if (rd < 10 && sd < 2) { // a level bed for the railway, cut into the slopes; under the mountain the ground stays closed over the tunnel
+    if (landHeight(...railSpot(x, z)) > TUNNEL_H) h = Math.max(h, 7.6 * (1 - smooth(clamp((rd - 4.4) / 5, 0, 1)))); else h = lerp(Math.min(0, h), h, smooth(clamp((rd - 3.2) / 6.8, 0, 1)));
+  }
   const edge = Math.max(WORLD.x0 - x, x - WX1, WORLD.z0 - z, z - WZ1); if (edge > 0) h -= edge * 0.12; // the snowfield slips under the far plain
   return h;
 }
@@ -146,10 +171,10 @@ function terrainY(x, z) {
   return a + b <= 1 ? H[o] + a * (H[o + 1] - H[o]) + b * (H[o + HF.n] - H[o]) : H[o + HF.n + 1] + (1 - a) * (H[o + HF.n] - H[o + HF.n + 1]) + (1 - b) * (H[o + 1] - H[o + HF.n + 1]);
 }
 const slopeAt = (x, z) => Math.hypot(terrainY(x + 0.5, z) - terrainY(x - 0.5, z), terrainY(x, z + 0.5) - terrainY(x, z - 0.5));
-function isOnLake(x, z) { const dx = (x - LAKE.x) / 15.2, dz = (z - LAKE.z) / 12.8; if (dx * dx + dz * dz < 1) return true; if (x < 54 || x > 89) return false; if (x < 64 && Math.abs(z - ICEPARK.z) < 3.2) return true; const u = (x - ICEPARK.x) / ICEPARK.rx, v = (z - ICEPARK.z) / ICEPARK.rz; return u * u + v * v < 1; } // lake, channel, ice park
+function isOnLake(x, z) { const dx = (x - LAKE.x) / 15.2, dz = (z - LAKE.z) / 12.8; if (dx * dx + dz * dz < 1) return true; if (x < 54 || x > ICEPARK.x + ICEPARK.rx) return false; if (x < 64 && Math.abs(z - ICEPARK.z) < 3.2) return true; const u = (x - ICEPARK.x) / ICEPARK.rx, v = (z - ICEPARK.z) / ICEPARK.rz; return u * u + v * v < 1; } // lake, channel, ice park
 const inRun = (x, z) => x > ICEPARK.foot - 0.6 && x < ICEPARK.top + 3 && Math.abs(z - ICEPARK.z) < ICEPARK.lane;
 function rampAt(x, z) { // how high a ramp is here, -1 where there is none. dir: which way along x it rises, prof: [how far along, how high]
-  if (x < 60 || x > 90) return -1; for (const r of RAMPS) { const u = (x - r.x) * r.dir; if (u < 0 || u > r.len || Math.abs(z - r.z) > r.w / 2) continue; const p = r.prof; let i = 0; while (i < p.length - 2 && u > p[i + 1][0]) i++; return lerp(p[i][1], p[i + 1][1], (u - p[i][0]) / (p[i + 1][0] - p[i][0])); } return -1;
+  if (x < 60 || x > ICEPARK.foot + 2) return -1; for (const r of RAMPS) { const u = (x - r.x) * r.dir; if (u < 0 || u > r.len || Math.abs(z - r.z) > r.w / 2) continue; const p = r.prof; let i = 0; while (i < p.length - 2 && u > p[i + 1][0]) i++; return lerp(p[i][1], p[i + 1][1], (u - p[i][0]) / (p[i + 1][0] - p[i][0])); } return -1;
 }
 const iceAt = (x, z) => inRun(x, z) || isOnLake(x, z) && (rampAt(x, z) >= 0 || groundY(x, z) <= LAKE.y + 0.01);
 
@@ -158,11 +183,13 @@ function addPlatform(cx, cz, w, d, y) { PLATFORMS.push({ cx, cz, hw: w / 2, hd: 
 const ROAD_TILE = 3, roadSet = new Set();
 const roadKey = (x, z) => Math.round(x / ROAD_TILE) + ',' + Math.round(z / ROAD_TILE);
 const onRoad = (x, z) => roadSet.has(roadKey(x, z));
-const onPlaza = (x, z) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r;
+const plazaK = (x, z) => Math.hypot((x - PLAZA.x) / PLAZA.rx, (z - PLAZA.z) / PLAZA.rz), onPlaza = (x, z) => plazaK(x, z) < 1;
+// a snow ramp on the ski hill: how much it adds to the ground
+function kickAt(x, z) { if (x < 40 || z > -20) return 0; for (const k of KICKS) { const u = (x - k.x) * k.dx + (z - k.z) * k.dz, v = (x - k.x) * k.dz - (z - k.z) * k.dx; if (u >= 0 && u <= k.len && Math.abs(v) <= k.w / 2) return k.h * Math.pow(u / k.len, 1.7); } return 0; }
 
 // Height a foot actually lands on (floor, dock, shrine slab, road...), not just the snow under it
 function groundY(x, z) {
-  let y = terrainY(x, z);
+  let y = terrainY(x, z) + kickAt(x, z);
   if (isOnLake(x, z)) y = LAKE.y + Math.max(0, rampAt(x, z));
   if (onRoad(x, z)) y += 0.09; else if (onPlaza(x, z)) y += 0.07; else if (z < -48) { const t = trailAt(x, z); if (t && t.d < 1.5) y += 0.05; }
   for (const p of PLATFORMS) if (x > p.cx - p.hw && x < p.cx + p.hw && z > p.cz - p.hd && z < p.cz + p.hd && p.y > y) y = p.y;

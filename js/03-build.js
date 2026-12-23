@@ -44,11 +44,11 @@ const animated = [], DOORS = [], ROOFS = [], PERCHES = []; // perches: where bir
 
 function road(x1, z1, x2, z2) {
   const a = Math.round(x1 / 3), b = Math.round(z1 / 3), c = Math.round(x2 / 3), d = Math.round(z2 / 3);
-  for (let x = Math.min(a, c); x <= Math.max(a, c); x++) for (let z = Math.min(b, d); z <= Math.max(b, d); z++) if (Math.hypot(x * 3 - PLAZA.x, z * 3 - PLAZA.z) > PLAZA.r - 1.2) roadSet.add(x + ',' + z);
+  for (let x = Math.min(a, c); x <= Math.max(a, c); x++) for (let z = Math.min(b, d); z <= Math.max(b, d); z++) if (![-1.4, 1.4].every(i => [-1.4, 1.4].every(k => onPlaza(x * 3 + i, z * 3 + k)))) roadSet.add(x + ',' + z);
 }
-road(0, 15, 0, 60);         // plaza -> gate -> village entrance
-road(-12, 9, -24, 9);       // plaza -> café avenue
-road(-24, -12, -24, 48);    // west avenue
+road(0, 21, 0, 69);         // plaza -> gate -> station square
+road(-18, 9, -24, 9);       // plaza -> café avenue
+road(-24, -12, -24, 66);    // west avenue
 road(-48, -12, -3, -12);    // library - vinyl - arcade - plaza north
 road(-24, -15, -24, -15);   // vinyl doorstep
 road(-15, -15, -15, -15);   // arcade doorstep
@@ -60,34 +60,42 @@ road(9, -27, 9, -51);
 road(-3, 45, -3, 45);       // grandparents' house
 road(-54, -27, -3, -27);    // forest road
 road(-54, -27, -54, -42);   // shrine gate
-road(9, -9, 39, -9);        // ski base
-road(39, -9, 39, -15);
-road(12, 15, 24, 15);       // lake shore
-road(24, 15, 24, 45);
+road(18, -9, 60, -9);       // market street -> ski mountain
+road(54, -9, 54, -12);      // ski hut
+road(60, -9, 60, 12);       // east lane
+road(27, 12, 87, 12);       // east avenue: plaza -> ice park
+road(87, 12, 87, 15);
+road(24, 12, 24, 66);       // lake shore
+road(-84, 66, 87, 66);      // south promenade: harbour - station - ice park
+road(87, 63, 87, 66);
+road(-84, 42, -84, 78);     // harbour front
 
 const lampSites = [], curbs = [];
 {
-  const g = new THREE.Group(); scene.add(g);
+  const g = new THREE.Group(); scene.add(g); const at = (x, z) => roadSet.has(x + ',' + z);
   for (const key of roadSet) {
     const [gx, gz] = key.split(',').map(Number), x = gx * 3, z = gz * 3;
-    const has = (i, k) => roadSet.has((gx + i) + ',' + (gz + k)) || onPlaza(x + i * 2.2, z + k * 2.2);
+    const has = (i, k) => at(gx + i, gz + k) || onPlaza(x + i * 2.2, z + k * 2.2);
     const n = has(0, -1), s = has(0, 1), e = has(1, 0), w = has(-1, 0);
     addBox(g, 3, 0.1, 3, ((gx + gz) & 1) ? 0x8593ab : 0x8d9bb3, x, 0.04, z, { tex: 'brick', uv: 3, cast: false });
     if (!n) curbs.push([x, z, 0, -1]); if (!s) curbs.push([x, z, 0, 1]); if (!w) curbs.push([x, z, -1, 0]); if (!e) curbs.push([x, z, 1, 0]);
-    // lamps alternate sides instead of standing in pairs
-    if (n && s && !e && !w && ((gz % 4) + 4) % 4 === 1) lampSites.push([x + (((gz >> 2) & 1) ? 2.15 : -2.15), z]);
-    if (e && w && !n && !s && ((gx % 4) + 4) % 4 === 1) lampSites.push([x, z + (((gx >> 2) & 1) ? 2.15 : -2.15)]);
+  }
+  // street lamps: every straight stretch between two corners gets them at even distances, taking turns left and right
+  const done = new Set(), cross = (gx, gz) => (at(gx + 1, gz) || at(gx - 1, gz)) && (at(gx, gz + 1) || at(gx, gz - 1));
+  for (const [i, k] of [[1, 0], [0, 1]]) for (const key of roadSet) {
+    const [gx, gz] = key.split(',').map(Number); if (done.has(key + i) || !at(gx + i, gz + k) && !at(gx - i, gz - k)) continue; let a = 0, b = 0; while (at(gx - i * (a + 1), gz - k * (a + 1)) && !cross(gx - i * a, gz - k * a)) a++; while (at(gx + i * (b + 1), gz + k * (b + 1)) && !cross(gx + i * b, gz + k * b)) b++;
+    for (let u = -a; u <= b; u++) done.add((gx + i * u) + ',' + (gz + k * u) + i); const L = (a + b) * 3; if (L < 9) continue; const n = Math.max(1, Math.round(L / 13)), x0 = (gx - i * a) * 3, z0 = (gz - k * a) * 3; for (let j = 0; j < n; j++) { const d = L * (j + 0.5) / n, side = j % 2 ? 1 : -1; lampSites.push([x0 + i * d, z0 + k * d, i, k, side]); }
   }
 }
 
 // called once every patio, doorstep and floor exists: no kerb where the paving simply carries on, and the village entrance stays open
 function buildCurbs() {
   const g = new THREE.Group(); scene.add(g); const paved = (x, z) => PLATFORMS.some(p => Math.abs(x - p.cx) < p.hw && Math.abs(z - p.cz) < p.hd);
-  for (const [x, z, i, k] of curbs) { if (z > 59 && k > 0) continue; if ([1.7, 2.5, 3.2].some(r => paved(x + i * r, z + k * r))) continue; addBox(g, i ? 0.22 : 3, 0.17, i ? 3 : 0.22, 0xc3cfe0, x + i * 1.405, 0.08, z + k * 1.405, { cast: false }); }
+  for (const [x, z, i, k] of curbs) { if ([1.7, 2.5, 3.2].some(r => paved(x + i * r, z + k * r))) continue; addBox(g, i ? 0.22 : 3, 0.17, i ? 3 : 0.22, 0xc3cfe0, x + i * 1.405, 0.08, z + k * 1.405, { cast: false }); }
 }
 
 function buildLamp(x, z) {
-  const g = new THREE.Group(); g.position.set(x, terrainY(x, z), z); scene.add(g);
+  const g = new THREE.Group(); g.position.set(x, groundY(x, z), z); scene.add(g);
   addCyl(g, 0.2, 0.26, 0.3, 10, 0x27324a, 0, 0.15, 0); addCyl(g, 0.075, 0.11, 3.7, 10, 0x27324a, 0, 2, 0);
   addCyl(g, 0.24, 0.17, 0.6, 6, 0xffe9b8, 0, 4.1, 0, { emissive: 0xffc765, emissiveIntensity: 1.9, cast: false });
   addCyl(g, 0.05, 0.36, 0.26, 6, 0x1c2538, 0, 4.52, 0); addCyl(g, 0.03, 0.27, 0.1, 6, 0xf3f7fd, 0, 4.66, 0);
@@ -194,12 +202,13 @@ function buildHouse(o) {
   }
   lightSpot(cx, base + h - 1, cz, o.lamp || 0xffc27a, 2.4, Math.max(w, d) * 1.6);
 
-  const doorG = new THREE.Group(); doorG.userData.dyn = true; g.add(doorG); const leaf = [];
+  const doorG = new THREE.Group(); doorG.userData.dyn = true; g.add(doorG); const leaf = []; addBox(g, doorW + 0.12, 0.17, t + 0.24, 0x5b4634, 0, 0.082, fz + 0.03, { cast: false }); // door sill
   [-1, 1].forEach(s => {
-    const pv = new THREE.Group(); pv.position.set(s * doorW / 2, 0.17, fz); const lw = doorW / 2 - 0.05, x = -s * lw / 2;
-    addBox(pv, lw, 0.9, 0.09, o.door || 0x6b3d1d, x, 0.45, 0, { tex: 'wood' }); addBox(pv, lw, 0.16, 0.09, o.door || 0x6b3d1d, x, doorH - 0.3, 0);
-    addBox(pv, 0.12, doorH - 0.24, 0.09, o.door || 0x6b3d1d, -s * 0.06, (doorH - 0.24) / 2, 0); addBox(pv, 0.12, doorH - 0.24, 0.09, o.door || 0x6b3d1d, -s * (lw - 0.06), (doorH - 0.24) / 2, 0);
-    addGlass(pv, lw - 0.24, doorH - 1.3, 0.05, x, 0.9 + (doorH - 1.3) / 2, 0); addBall(pv, 0.055, 0xe8c25a, -s * (lw - 0.08), 1.05, 0.09, { metalness: 0.8, roughness: 0.3 });
+    const pv = new THREE.Group(); pv.position.set(s * doorW / 2, 0.165, fz); const lw = doorW / 2 - 0.006, x = -s * lw / 2, dh = doorH - 0.165 - 0.035, col = o.door || 0x6b3d1d; // the leaf reaches the floor, the lintel and the other leaf
+    addBox(pv, lw, 0.96, 0.09, col, x, 0.48, 0, { tex: 'wood' }); addBox(pv, lw, 0.2, 0.09, col, x, dh - 0.1, 0, { tex: 'wood' });
+    addBox(pv, 0.14, dh, 0.092, col, -s * 0.07, dh / 2, 0); addBox(pv, 0.14, dh, 0.092, col, -s * (lw - 0.07), dh / 2, 0); addBox(pv, lw - 0.2, 0.07, 0.07, col, x, (dh + 0.86) / 2, 0);
+    addGlass(pv, lw - 0.22, dh - 1.1, 0.05, x, 0.92 + (dh - 1.1) / 2, 0); if (s > 0) for (const z of [-0.055, 0.055]) addBox(pv, 0.09, dh, 0.03, shade(col, 0.8), -lw, dh / 2, z); // a cover strip over the joint, inside and out
+    addBall(pv, 0.055, 0xe8c25a, -s * (lw - 0.13), 1.05, 0.09, { metalness: 0.8, roughness: 0.3 });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.065, 7, 18), mat(0x1f6b3f)), wy = Math.min(1.72, doorH - 0.75); ring.position.set(x, wy, 0.09); pv.add(ring); // a wreath on each door leaf, well below the sign
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.5; addBall(pv, 0.028, i % 2 ? 0xd92d2d : 0xf2c84b, x + Math.cos(a) * 0.2, wy + Math.sin(a) * 0.2, 0.15, { seg: 6, cast: false }); } [-1, 1].forEach(q => addBox(pv, 0.13, 0.08, 0.04, 0xd92d2d, x + q * 0.06, wy - 0.21, 0.15, { rz: q * 0.5, cast: false }));
     doorG.add(pv); leaf.push(pv);
@@ -228,8 +237,29 @@ function buildXmasTree(parent, x, y, z, s) {
   const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.17 * s, 0), mat(0xffe9a8, { emissive: 0xffbe3d, emissiveIntensity: 1.8 })); st.position.y = 2.42 * s; g.add(st); addHalo(g, 0, 1.5 * s, 0, 3 * s, warmGlow, 0.35); return g;
 }
 // Stone hearth with a live fire; faces local +z of its own group
+// Flames: a few soft tongues per fire, shaped by noise on the graphics card. addFlame only notes where; lightFlames() draws them all at once
+const FLAMES = [];
+function addFlame(parent, x, y, z, w, h) { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); for (let i = 0; i < 3; i++) FLAMES.push({ o, w: w * [1, 0.78, 0.62][i], h: h * [0.82, 1, 0.66][i], s: FLAMES.length * 1.73 + i * 0.4, k: i }); return o; }
+let flameMat = null;
+function lightFlames() {
+  scene.updateMatrixWorld(true); const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), n = FLAMES.length, at = new Float32Array(n * 3), sz = new Float32Array(n * 4); g.setIndex(q.index); g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+  FLAMES.forEach((f, i) => { const p = f.o.getWorldPosition(new THREE.Vector3()), a = f.k * 2.1; at.set([p.x + Math.sin(a) * f.w * 0.2 * (f.k ? 1 : 0), p.y, p.z + Math.cos(a) * f.w * 0.2 * (f.k ? 1 : 0)], i * 3); sz.set([f.w, f.h, f.s, f.k], i * 4); });
+  g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3)); g.setAttribute('sz', new THREE.InstancedBufferAttribute(sz, 4)); g.instanceCount = n;
+  flameMat = new THREE.ShaderMaterial({ uniforms: { t: uT }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, fog: false,
+    vertexShader: `attribute vec3 at; attribute vec4 sz; varying vec2 vU; varying vec2 vS; void main() { vU = uv; vS = sz.zw; vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = normalize(mix(vec3(0.0, 1.0, 0.0), vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), 0.4));
+      gl_Position = projectionMatrix * viewMatrix * vec4(at + r * position.x * sz.x * 1.5 + u * (position.y + 0.44) * sz.y, 1.0); }`,
+    fragmentShader: `uniform float t; varying vec2 vU; varying vec2 vS;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float fb(vec2 p) { return n(p) * 0.55 + n(p * 2.1 + 3.7) * 0.29 + n(p * 4.3 + 9.1) * 0.16; }
+      void main() { float T = mod(t, 900.0), y = vU.y, x = (vU.x - 0.5) * 2.0, s = vS.x; x += (fb(vec2(vU.x * 1.8 + s, y * 1.7 - T * 1.35)) - 0.5) * 1.15 * y + sin(T * 2.3 + s * 5.0) * 0.1 * y * y;
+        float w = 0.62 * pow(max(0.0, 1.0 - y), 0.62) * smoothstep(-0.08, 0.2, y) + 0.015, d = 1.0 - abs(x) / w, lick = fb(vec2(vU.x * 3.2 - s, y * 2.6 - T * 2.1));
+        float f = smoothstep(0.0, 0.62, d) * smoothstep(0.0, 0.34, lick + 0.5 - y * 0.95) * smoothstep(0.0, 0.07, y); if (f < 0.012) discard; float heat = clamp(f * (1.18 - y * 0.95) + (lick - 0.5) * 0.35, 0.0, 1.0);
+        vec3 c = mix(vec3(0.75, 0.08, 0.01), vec3(1.0, 0.36, 0.04), smoothstep(0.05, 0.42, heat)); c = mix(c, vec3(1.0, 0.72, 0.2), smoothstep(0.38, 0.72, heat)); c = mix(c, vec3(1.0, 0.95, 0.72), smoothstep(0.74, 1.0, heat));
+        gl_FragColor = vec4(c * f * 1.25, f * 0.5); }` });
+  const m = new THREE.Mesh(g, flameMat); m.frustumCulled = false; m.raycast = NO_HIT; m.userData.noBake = true; m.renderOrder = 4; scene.add(m);
+}
 function buildHearth(parent, x, y, z, ry) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g); addBox(g, 2.5, 1.5, 0.7, 0x8794ab, 0, 0.75, 0, { tex: 'stone', uv: 2 }); addBox(g, 1.3, 0.95, 0.12, 0x1a1412, 0, 0.55, 0.31); addBox(g, 2.8, 0.14, 0.9, 0xa4672f, 0, 1.57, 0.05, { tex: 'wood' }); addBox(g, 1.7, 1.7, 0.6, 0x8794ab, 0, 2.45, -0.04, { tex: 'stone', uv: 2 });
-  [0.35, -0.3].forEach((r, i) => addCyl(g, 0.09, 0.1, 1.0, 8, 0x5b3417, 0, 0.18 + i * 0.12, 0.42, { rz: Math.PI / 2, ry: r })); const fl = new THREE.Group(); fl.userData.dyn = fl.userData.loose = true; fl.position.set(0, 0.12, 0.44); g.add(fl); const cone1 = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 8), mat(0xff7a1f, { emissive: 0xff6a12, emissiveIntensity: 1.9 })), cone2 = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.5, 8), mat(0xffd873, { emissive: 0xffc23d, emissiveIntensity: 2.2 })); cone1.position.y = 0.42; cone2.position.y = 0.34; fl.add(cone1, cone2);
-  const halo = addHalo(g, 0, 0.6, 0.6, 2.2, fireGlow, 0.6); animated.push({ type: 'hearth', f1: cone1, f2: cone2, halo }); [-0.8, 0, 0.8].forEach((k, i) => { addBox(g, 0.2, 0.42, 0.1, [0xd92d2d, 0x2f8a56, 0xd92d2d][i], k, 1.28, 0.44); addBox(g, 0.24, 0.1, 0.12, 0xf6f8fc, k, 1.47, 0.44); addBox(g, 0.28, 0.12, 0.12, [0xd92d2d, 0x2f8a56, 0xd92d2d][i], k + 0.06, 1.08, 0.45); }); return g;
+  [0.35, -0.3].forEach((r, i) => addCyl(g, 0.09, 0.1, 1.0, 8, 0x5b3417, 0, 0.18 + i * 0.12, 0.42, { rz: Math.PI / 2, ry: r })); addFlame(g, 0, 0.16, 0.45, 0.72, 0.86); addBox(g, 0.8, 0.05, 0.16, 0xff7a2a, 0, 0.2, 0.44, { emissive: 0xff4a10, emissiveIntensity: 1.6, cast: false });
+  const halo = addHalo(g, 0, 0.6, 0.6, 2.2, fireGlow, 0.6); animated.push({ type: 'hearth', halo }); [-0.8, 0, 0.8].forEach((k, i) => { addBox(g, 0.2, 0.42, 0.1, [0xd92d2d, 0x2f8a56, 0xd92d2d][i], k, 1.28, 0.44); addBox(g, 0.24, 0.1, 0.12, 0xf6f8fc, k, 1.47, 0.44); addBox(g, 0.28, 0.12, 0.12, [0xd92d2d, 0x2f8a56, 0xd92d2d][i], k + 0.06, 1.08, 0.45); }); return g;
 }

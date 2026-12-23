@@ -10,13 +10,13 @@
 //     Nothing from the network is trusted: every value is checked before it is used.
 // =========================================================
 const PLACES = [], placeIx = new Map(), LAG = 0.24, clean = s => typeof s === 'string' ? plain(s, 90) : '';
-function listPlaces() { if (PLACES.length) return; for (const s of [...SEATS, ...SPOTS, ...BEDS, FEAST.crib, ...RINK.lanes, ...tow.bars]) if (s && !placeIx.has(s)) { placeIx.set(s, PLACES.length); PLACES.push(s); } }
+function listPlaces() { if (PLACES.length) return; for (const s of [...SEATS, ...SPOTS, ...BEDS, FEAST.crib, ...RINK.lanes, ...tow.bars, ...TRAIN.seats]) if (s && !placeIx.has(s)) { placeIx.set(s, PLACES.length); PLACES.push(s); } }
 const refOf = a => !a ? -1 : a.isPlayer ? net.host ? 'h' : net.me : a.isFriend ? a.key : a.id, whoIs = r => typeof r === 'number' ? npcs[r] || null : r === net.me ? player : typeof r === 'string' && net.friends.get(r) || null;
 const sync = { last: {}, at: 0, full: 0, pos: [], posAt: 0, off: null, q: [], wants: '', wantsAt: 0, lost: 0, out: 0, got: 0, t0: 0 };
 
 // ---- host: what the village looks like right now, one small value per thing
 function world() {
-  const o = {}, B = (n, i) => (n.bite ? 1 : 0) + (n.catch ? 2 : 0) + (n.wave > 0 ? 4 : 0) + (n.fest ? 8 : 0) + (n.chat ? 16 : 0);
+  const o = {}, B = (n, i) => (n.bite ? 1 : 0) + (n.catch ? 2 : 0) + (n.wave > 0 ? 4 : 0) + (n.fest ? 8 : 0) + (n.chat ? 16 : 0) + (rideOf(n) ? 32 : 0);
   npcs.forEach((n, i) => { o['n' + i] = [n.pose === 'walk' ? 'idle' : n.pose, n.gear, n.seat ? placeIx.get(n.seat) ?? -1 : -1, r2(n.pitch || 0), r2(n.lean || 0), r2(n.lift || 0), n.floor === null || n.floor === undefined ? 0 : r2(n.floor), refOf(n.lookAt), B(n)]; o['s' + i] = n.chat ? 'đang trò chuyện 💬' : n.status || ''; });
   const by = []; PLACES.forEach((p, i) => { if (p.by) by.push(i, refOf(p.by)); }); o.by = by; for (const it of ITEMS) o['i' + it.id] = [it.gear, r2(it.x), r2(it.z), r2(it.y), r2(it.yaw), it.lie, it.st, it.from ? it.from.map(r2) : 0, it.gone, it.by ? 1 : 0];
   const digits = f => DRIFTS.map(d => Math.round(clamp(f(d), 0, 1) * 9)).join(''); o.dk = digits(d => d.k); o.dh = digits(d => d.heap ? d.heap.k : 0); o.sh = STALLS.map(S => (S.shut ? 1 : 0) + (S.order ? 2 : 0)); o.vi = [village.mail, village.gifts, SLED.count]; o.fi = FISHING.map(f => f.caught);
@@ -29,7 +29,7 @@ function sendValues(list, v, T, head = {}) { // PeerJS refuses anything near 16 
 }
 function hostSync(now) {
   const all = [...net.links.values()].filter(L => L.hi); if (!all.length) { net.voiced.length = net.fx.length = 0; sync.last = {}; sync.pos = []; return; } const T = Math.round(now), whole = now - sync.posAt > 2500, p = [];
-  npcs.forEach((n, i) => { const q = sync.pos[i]; if (whole || !q || Math.abs(q[0] - n.x) > 0.008 || Math.abs(q[1] - n.z) > 0.008 || Math.abs(wrapAngle(q[2] - n.yaw)) > 0.03) { sync.pos[i] = [n.x, n.z, n.yaw]; p.push(i, r2(n.x), r2(n.z), r2(wrapAngle(n.yaw))); } }); if (whole) sync.posAt = now;
+  npcs.forEach((n, i) => { const q = sync.pos[i]; if (q && !whole && rideOf(n)) return; if (whole || !q || Math.abs(q[0] - n.x) > 0.008 || Math.abs(q[1] - n.z) > 0.008 || Math.abs(wrapAngle(q[2] - n.yaw)) > 0.03) { sync.pos[i] = [n.x, n.z, n.yaw]; p.push(i, r2(n.x), r2(n.z), r2(wrapAngle(n.yaw))); } }); if (whole) sync.posAt = now;
   const a = []; if (whole || (sync.beastN = (sync.beastN || 0) + 1) % 2 === 0) BEASTS.forEach((b, i) => { const s = beastState(b), k = s.join(); if (whole || b.sent !== k) { b.sent = k; a.push(i, ...s); } }); if (p.length || a.length || whole) sendAll(all, { t: 'm', T, p, ...(a.length ? { a } : {}), ...(whole ? { u: Math.round(tow.u * 1e4) / 1e4 } : {}) });
   if (now - sync.at > 190) {
     sync.at = now; const w = world(), diff = {}; let any = false; for (const k in w) { const s = JSON.stringify(w[k]); w[k] = s; if (sync.last[k] !== s) { diff[k] = s; any = true; } } for (const k in sync.last) if (!(k in w)) { diff[k] = '0'; any = true; } sync.last = w;
@@ -76,7 +76,7 @@ const roomTime = () => sync.off === null ? 0 : performance.now() + sync.off - LA
 const LIST = v => Array.isArray(v) ? v : [];
 const APPLY = {
   n(i, v) {
-    const n = npcs[i]; if (!n || !Array.isArray(v) || v.length !== 9) return; n.told = typeof v[0] === 'string' && has(POSES, v[0]) ? v[0] : 'idle'; const g = typeof v[1] === 'string' && has(PROPS, v[1]) ? v[1] : 'none'; if (n.gear !== g) setGear(n, g); const s = PLACES[v[2]]; n.seat = s && s.yaw !== undefined && SEATS.includes(s) ? s : null; n.toldP = numb(v[3], -1.7, 1.7); n.toldL = numb(v[4], -1, 1); n.toldU = numb(v[5], -1, 4); const fl = numb(v[6], -5, 60); n.floor = fl ? fl : null; n.lookAt = whoIs(v[7]); n.lookT = n.lookAt ? 99 : 0; const b = numb(v[8], 0, 63) | 0; n.bite = !!(b & 1); n.catch = !!(b & 2); n.waving = !!(b & 4); n.fest = !!(b & 8); n.talking = !!(b & 16);
+    const n = npcs[i]; if (!n || !Array.isArray(v) || v.length !== 9) return; n.told = typeof v[0] === 'string' && has(POSES, v[0]) ? v[0] : 'idle'; const g = typeof v[1] === 'string' && has(PROPS, v[1]) ? v[1] : 'none'; if (n.gear !== g) setGear(n, g); const s = PLACES[v[2]]; n.seat = s && s.yaw !== undefined && (s.car || SEATS.includes(s)) ? s : null; n.toldP = numb(v[3], -1.7, 1.7); n.toldL = numb(v[4], -1, 1); n.toldU = numb(v[5], -1, 4); const fl = numb(v[6], -5, 60); n.floor = fl ? fl : null; n.lookAt = whoIs(v[7]); n.lookT = n.lookAt ? 99 : 0; const b = numb(v[8], 0, 63) | 0; n.bite = !!(b & 1); n.catch = !!(b & 2); n.waving = !!(b & 4); n.fest = !!(b & 8); n.talking = !!(b & 16); n.ride = b & 32 && n.seat && n.seat.car ? n.seat : null;
   },
   s(i, v) { if (npcs[i]) npcs[i].status = clean(v); },
   i(id, v) {
@@ -115,7 +115,7 @@ let mealT = 0; function friendMeals(dt) { if ((mealT -= dt) > 0) return; mealT =
 
 // ---- from one kind of village to the other
 function clearVillage() { // nobody is doing anything any more
-  chats.length = 0; cafe.orders = []; desk.job = null; desk.line.length = 0; drop(cafe.line, null); for (const n of npcs) { drop(cafe.line, n); Object.assign(n, { chat: null, talking: false, nav: null, drive: null, lookAt: null, lookT: 0, speech: '', speechT: 0, wave: 0, pitch: 0, lean: 0, lift: 0, floor: null, bite: false, catch: false, fest: false, atTable: false, locked: false, throwK: 0, waving: false, shift: null }); if (n.meal) { n.meal.visible = false; n.meal = null; } n.booked.length = 0; }
+  chats.length = 0; cafe.orders = []; desk.job = null; desk.line.length = 0; drop(cafe.line, null); for (const n of npcs) { drop(cafe.line, n); Object.assign(n, { chat: null, talking: false, nav: null, drive: null, lookAt: null, lookT: 0, speech: '', speechT: 0, wave: 0, pitch: 0, lean: 0, lift: 0, floor: null, ride: null, rode: null, bite: false, catch: false, fest: false, atTable: false, locked: false, throwK: 0, waving: false, shift: null }); if (n.meal) { n.meal.visible = false; n.meal = null; } n.booked.length = 0; }
   for (const p of PLACES) if (p.by && p.by !== player) p.by = null; for (const S of STALLS) S.order = null; for (const d of DRIFTS) d.by = null; seek.by = seek.spot = null; seek.on = seek.found = seek.asleep = seek.away = false; onBreak.by = null; fam.n.length = 0; cafe.line.splice(0, cafe.line.length, ...cafe.line.filter(a => a === player));
 }
 function toPuppets() { listPlaces(); if (player.task && !player.seat) stopTask(); clearVillage(); ITEMS.slice().forEach(takeItem); Object.assign(sync, { off: null, q: [], wants: '', wantsAt: 0, lost: 0, t0: 0 }); net.order = net.got = null; for (const n of npcs) { n.script = null; n.buf = []; n.told = 'idle'; n.toldP = n.toldL = n.toldU = 0; n.seat = null; n.anchored = true; } for (const b of BEASTS) { b.buf = []; b.go = b.then = null; b.v = 0; } }
@@ -129,7 +129,7 @@ function toLive() { // the villagers of this computer wake up where the host's v
 let ticker = null, beatAt = 0, pumpAt = 0;
 function roomPulse() {
   const now = performance.now(), idle = document.hidden || now - net.drawn > 600; if (net.on && now - beatAt > 92) { beatAt = now; beat(); }
-  if (idle && net.guest) drainNews(); if (idle && net.host && net.links.size) { let left = Math.min(0.5, (now - pumpAt) / 1000); while (left > 0.001) { const d = Math.min(0.05, left); simulate(d); updateBeasts(d, time); updateFest(d, time); left -= d; } } pumpAt = now;
+  if (idle && net.guest) drainNews(); if (idle && net.on) { const lead = net.host && net.links.size; let left = Math.min(0.5, (now - pumpAt) / 1000); while (left > 0.001) { const d = Math.min(0.05, left); if (lead) { simulate(d); updateBeasts(d, time); updateFest(d, time); } if (SLEIGH.t >= 0) { updateSleigh(d, time); pullSleigh(d, time); } left -= d; } } pumpAt = now;
 }
 function startPulse() { stopPulse(); pumpAt = performance.now(); try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50);'], { type: 'text/javascript' }))); w.onmessage = roomPulse; w.onerror = () => { stopPulse(); ticker = setInterval(roomPulse, 50); }; ticker = w; } catch (e) { ticker = setInterval(roomPulse, 50); } }
 function stopPulse() { if (ticker) typeof ticker === 'number' ? clearInterval(ticker) : ticker.terminate(); ticker = null; }

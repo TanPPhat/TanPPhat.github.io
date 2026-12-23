@@ -14,10 +14,27 @@ function updateChats(dt) {
 }
 npcs[2].txt = 'tuần tra quanh làng';
 
-// ---- Christmas: drop everything, go to the square, look up. Whoever is on a ski lift, on the ice or behind a counter stays there
+// ---- Christmas: drop everything, go to the square, look up. Everybody: from behind the counter, off the stage, out of bed, off the
+//      train. Whoever is in the middle of something they cannot let go of (a ski run, a sleep) has until a minute before midnight.
+const nearDoor = p => { const s = snapGoal(p.x, p.z); return s || { x: p.x, z: p.z }; };
+function pullOut(n) { // straight onto their own feet at the nearest open spot, whatever they were in
+  const bed = n.booked.find(b => b.quilt), at = bed && bed.spot || (n.ride ? doorAt(TRAIN.stop >= 0 ? TRAIN.stop : TRAIN.to, n.ride.car) : n.seat && n.seat.ap) || n, s = nearDoor(at); if (bed) bed.quilt.position.y = 0; if (n.seat && n.seat.by === n) n.seat.by = null; const bar = tow.bars.find(b => b.by === n); if (bar) bar.by = null;
+  freeAll(n); setGear(n, 'none'); stopNav(n); Object.assign(n, { x: s.x, z: s.z, y: undefined, ride: null, rode: null, seat: null, floor: null, pitch: 0, lean: 0, lift: 0, throwK: 0, vx: 0, vz: 0, bite: false, catch: false, fly: false, skiing: false, locked: false, anchored: false, pose: 'idle' });
+}
+function* stepOut(n) { // out from behind a counter or down from the stage: the only ones who are held in place without a seat
+  const S = STALLS.find(q => dist2D(q.vend, n) < 0.6), to = S ? snapGoal(S.x, S.z - 2.6) : nearDoor(n); if (S) S.shut = true; n.floor = null; n.status = 'nghỉ tay, ra ngắm pháo hoa 🎆'; yield* slide(n, to.x, to.z, Math.atan2(to.x - n.x, to.z - n.z), 1.4, 'walk'); n.anchored = false; n.pose = 'idle';
+}
+function skipAhead(n, p, keep) { // the clock was put forward: they set out long ago and are nearly there
+  const g = snapGoal(p.x, p.z), path = g && findPath(n.x, n.z, g); if (!path) return Object.assign(n, nearDoor(p), { y: undefined }); let L = 0; for (let i = path.length - 1; i > 0; i--) { const a = path[i], b = path[i - 1], d = Math.hypot(a.x - b.x, a.z - b.z); if (L + d > keep) { const u = (keep - L) / d, s = nearDoor({ x: lerp(a.x, b.x, u), z: lerp(a.z, b.z, u) }); stopNav(n); Object.assign(n, { x: s.x, z: s.z, y: undefined, vx: 0, vz: 0 }); return; } L += d; }
+}
+const wayTo = (n, p) => { const g = snapGoal(p.x, p.z), path = g && findPath(n.x, n.z, g); if (!path) return 1e9; let L = 0; for (let i = 1; i < path.length; i++) L += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z); return L; };
 function* festive(n) {
-  n.fest = true; if (n.seat) yield* standUp(n); freeAll(n); setGear(n, 'none'); n.txt = 'ra quảng trường đón Giáng Sinh'; const own = n.name === 'Tín' ? LOOKOUT : FEST_SPOTS, near = own.filter(q => !q.by).sort((a, b) => dist2D(a, n) - dist2D(b, n)), p = near.length ? near[Math.floor(rnd() * Math.min(3, near.length))] : null; if (p) { p.by = n; n.booked.push(p); }
-  n.status = 'ra xem pháo hoa Giáng Sinh 🎆'; if (p && !(yield* walk(n, p, Math.max(n.pace * 1.35, 2.6)))) yield* walk(n, p); n.status = 'đón Giáng Sinh cùng cả làng 🎄'; let said = false;
+  n.fest = true; if (n.ride && fest.left < 110 || n.pose === 'lie' || n.gear === 'skis' || n.gear === 'skates' || n.locked || n.anchored && fest.left < 12) pullOut(n); else if (n.seat) yield* standUp(n); else if (n.anchored) yield* stepOut(n); freeAll(n); setGear(n, 'none'); n.floor = null; n.txt = 'ra quảng trường đón Giáng Sinh'; const own = n.name === 'Tín' ? LOOKOUT : FEST_SPOTS, near = own.filter(q => !q.by).sort((a, b) => dist2D(a, n) - dist2D(b, n)), p = near.length ? near[Math.floor(rnd() * Math.min(3, near.length))] : null; if (p) { p.by = n; n.booked.push(p); }
+  n.status = 'ra xem pháo hoa Giáng Sinh 🎆'; if (p) {
+    const v = Math.max(n.pace * 1.35, 2.6), can = Math.max((fest.left - 4) * v * 0.85, between(5, 11)); if (fest.left < 170 && wayTo(n, p) > can) skipAhead(n, p, can);
+    for (let i = 0, late = false; i < 4 && dist2D(n, p) > 1.2; i++) { if (!goTo(n, p.x, p.z, v)) { yield* hold(n, 0.6); continue; } n.pose = 'walk'; while (n.nav && !n.nav.failed) { if (!late && fest.left < 2 && dist2D(n, p) > 16) { late = true; skipAhead(n, p, between(6, 11)); break; } yield; } stopNav(n); }
+    if (dist2D(n, p) > 8) Object.assign(n, nearDoor(p), { y: undefined }); n.pose = 'idle';
+  } n.status = 'đón Giáng Sinh cùng cả làng 🎄'; let said = false;
   const sky = p ? front(p) : { x: 0, z: -40 };
   while (fest.gather) {
     if (!fest.show && !fest.cheer) { yield* mingle(n, own, sky, () => fest.show || !fest.gather); continue; } if (n.gear !== 'none') setGear(n, 'none');
@@ -30,7 +47,7 @@ function* festive(n) {
 // What people do while they wait for midnight and once the sky is quiet again: never just stand there
 function* mingle(n, spots, at, stop) {
   let last = ''; while (!stop()) {
-    if (rnd() < 0.3 && !n.anchored) { // wander over to somebody else's corner of the square
+    if (rnd() < 0.3 && !n.anchored && !(fest.left > 0 && fest.left < 16)) { // wander over to somebody else's corner of the square
       const free = spots.filter(q => !q.by && dist2D(q, n) < 14); if (free.length) { const q = pick(free); freeAllBut(n); q.by = n; n.booked.push(q); setGear(n, 'none'); if (yield* walk(n, q)) at = front(q); if (stop()) return; }
     }
     const o = n.chatCd <= 0 && npcs.filter(q => q !== n && q.fest && !q.chat && !q.nav && !q.anchored && q.chatCd <= 0 && dist2D(q, n) < 4.2 && (q.gear === 'none' || QUIET[q.gear])).sort((a, b) => dist2D(a, n) - dist2D(b, n))[0];
@@ -42,7 +59,10 @@ function* mingle(n, spots, at, stop) {
     else { if (k === 'sing' && !n.speech) say(n, voice(n, 'sing'), 3); yield* hold(n, k === 'look' ? between(2, 4) : between(7, 14), k, { at: k === 'sing' || k === 'dance' ? TREE : at, until: stop }); }
   }
 }
-function callVillage() { for (const n of npcs) if (!n.fest && simTime > (n.callAt || 0) && !n.chat && (!n.anchored || n.seat) && n.gear !== 'skis' && n.gear !== 'skates' && n.pose !== 'lie' && n.name !== 'Barista') { if (fam.n.includes(n)) { fam.n.splice(fam.n.indexOf(n), 1); n.atTable = false; } n.script = festive(n); } }
+const WORKERS = new Set(['Lễ Tân ID', 'Mixi DJ', 'Lofi Girl', 'Cô Hạt Dẻ', 'Chú Xúc Xích']); // they stand in their place without a seat
+function callVillage() { for (const n of npcs) if (!n.fest && simTime > (n.callAt || 0)) {
+  const late = fest.left < 60, busy = n.chat || n.locked || n.anchored && !n.seat && !WORKERS.has(n.name) || n.gear === 'skis' || n.gear === 'skates' || n.pose === 'lie'; if (busy && !late) continue; if (n.name === 'Barista' && fest.left > 25 && cafe.orders.some(o => (o.who.isPlayer || o.who.isFriend) && (o.state === 'new' || o.state === 'making'))) continue;
+  if (n.chat) { const c = n.chat; drop(chats, c); for (const o of [c.a, c.b]) { o.chat = null; o.was = ''; o.pose = o.nav ? 'walk' : 'idle'; } } if (n.name === 'Barista') cafe.orders.forEach(o => { if (o.state === 'new' || o.state === 'making') o.state = 'void'; }); if (n.name === 'Lễ Tân ID') desk.job = null; if (fam.n.includes(n)) { fam.n.splice(fam.n.indexOf(n), 1); n.atTable = false; } n.script = festive(n); } }
 
 const visitors = () => net.friends.size ? [player, ...net.friends.values()] : [player];
 function updateVillage(dt) {

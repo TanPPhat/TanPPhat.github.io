@@ -21,7 +21,7 @@ scene.add(sun, sun.target);
 // Lamps register here; only the few nearest the camera get a real light, so cost stays flat
 const LIGHT_SPOTS = [];
 function lightSpot(x, y, z, hex, power, range, flicker = 0) { const s = { x, y, z, color: lin(hex), power, range, flicker, used: false }; LIGHT_SPOTS.push(s); return s; }
-const lightPool = Array.from({ length: COARSE ? 3 : 6 }, () => { const l = new THREE.PointLight(0xffffff, 0, 20, 1.6); scene.add(l); return { l, spot: null, k: 0 }; });
+const LAMPS = COARSE ? 3 : 6, lightPool = []; function lampCount(n) { while (lightPool.length < n) { const l = new THREE.PointLight(0xffffff, 0, 20, 1.6); scene.add(l); lightPool.push({ l, spot: null, k: 0 }); } while (lightPool.length > n) { const p = lightPool.pop(); if (p.spot) p.spot.used = false; scene.remove(p.l); } } lampCount(LAMPS);
 
 // ---- palettes, blended by the hour
 const SKY = {
@@ -93,7 +93,8 @@ const snowMat = new THREE.ShaderMaterial({
       float s = (0.055 + k.x * k.x * 0.10) * px / max(d, 0.5); o = on * smoothstep(1.2, 4.0, d) * smoothstep(38.0, 24.0, d) * min(1.0, s / 1.6); gl_PointSize = on * clamp(s, 1.6, 26.0); }`,
   fragmentShader: 'uniform float a; varying float o; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(1.0), (1.0 - smoothstep(0.25, 1.0, d)) * o * a); }'
 });
-{ const p = new Float32Array(SNOW_N * 3), k = new Float32Array(SNOW_N * 4); for (let i = 0; i < p.length; i++) p[i] = Math.random(); for (let i = 0; i < k.length; i++) k[i] = Math.random(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 4)); const m = new THREE.Points(g, snowMat); m.frustumCulled = false; m.raycast = NO_HIT; scene.add(m); }
+function snowField() { const p = new Float32Array(SNOW_N * 3), k = new Float32Array(SNOW_N * 4); for (let i = 0; i < p.length; i++) p[i] = Math.random(); for (let i = 0; i < k.length; i++) k[i] = Math.random(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 4)); const m = new THREE.Points(g, snowMat); m.frustumCulled = false; m.raycast = NO_HIT; m.userData.noBake = true; scene.add(m); return m; }
+snowField(); let moreSnow = null;
 
 // ---- weather drifts between clear spells and thicker snow; the aurora only shows through a clear sky
 const weather = { snow: 0.45, wind: 0.4, wx: 0, wz: 0, fall: 0, flash: 0, flashCol: new THREE.Color() };
@@ -139,7 +140,11 @@ const terrain = new THREE.Group(), terrainMat = new THREE.MeshStandardMaterial({
 const farSnow = new THREE.Mesh(new THREE.CircleGeometry(620, 64), new THREE.MeshStandardMaterial({ color: lin(0xdfe9f6), roughness: 1 }));
 farSnow.rotation.x = -Math.PI / 2; farSnow.position.y = -0.55; farSnow.userData.noBake = true; scene.add(farSnow);
 
-const lakeGeo = new THREE.CircleGeometry(1, 96); lakeGeo.rotateX(-Math.PI / 2); lakeGeo.scale(16, 1, 13.6);
+// lake, channel and ice park are one sheet: an outline around both ovals, open where the channel joins them
+const lakeGeo = (() => {
+  const s = new THREE.Shape(), P = [], a0 = Math.asin(3.5 / 13.6), I = ICEPARK, rx = I.rx + 0.7, rz = I.rz + 0.7, b0 = Math.asin(3.5 / rz), N = 72; for (let i = 0; i <= N; i++) { const a = lerp(a0, TAU - a0, i / N); P.push([Math.cos(a) * 16, Math.sin(a) * 13.6]); } for (let i = 0; i <= N; i++) { const a = lerp(-Math.PI + b0, Math.PI - b0, i / N); P.push([I.x - LAKE.x + Math.cos(a) * rx, I.z - LAKE.z + Math.sin(a) * rz]); }
+  P.forEach(([x, z], i) => i ? s.lineTo(x, -z) : s.moveTo(x, -z)); const g = new THREE.ShapeGeometry(s), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 32 + 0.5, uv.getY(i) / 27.2 + 0.5); g.rotateX(-Math.PI / 2); TEX.ice.wrapS = TEX.ice.wrapT = THREE.MirroredRepeatWrapping; TEX.ice.needsUpdate = true; return g;
+})();
 const lake = new THREE.Mesh(lakeGeo, new THREE.MeshStandardMaterial({ map: TEX.ice, roughness: 0.42, metalness: 0.05 }));
 lake.position.set(LAKE.x, LAKE.y, LAKE.z); lake.receiveShadow = true; lake.userData.noBake = true; scene.add(lake);
 

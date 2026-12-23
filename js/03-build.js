@@ -14,7 +14,7 @@ function roundBox(w, h, d, r) {
   }
   return (roundCache[key] = g);
 }
-const unitBall = new THREE.SphereGeometry(1, 14, 10), cyl = (a, b, h, s = 14) => new THREE.CylinderGeometry(a, b, h, s), cone = (r, h, s = 14) => new THREE.ConeGeometry(r, h, s);
+const unitBall = new THREE.SphereGeometry(1, 14, 10), midBall = new THREE.SphereGeometry(1, 10, 7), tinyBall = new THREE.SphereGeometry(1, 8, 5), cyl = (a, b, h, s = 14) => new THREE.CylinderGeometry(a, b, h, s), cone = (r, h, s = 14) => new THREE.ConeGeometry(r, h, s);
 const tM = new THREE.Matrix4(), tN = new THREE.Matrix3(), tQ = new THREE.Quaternion(), tE = new THREE.Euler(), tV = new THREE.Vector3(), tS = new THREE.Vector3();
 class Sculpt { // collects coloured shapes, returns one mesh
   constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.b = []; }
@@ -30,7 +30,7 @@ class Sculpt { // collects coloured shapes, returns one mesh
     }
     return this.add(roundBox(w, h, d, r), hex, x, y, z, o);
   }
-  ball(rx, ry, rz, hex, x, y, z, o) { return this.add(unitBall, hex, x, y, z, { ...o, sx: rx, sy: ry, sz: rz }); }
+  ball(rx, ry, rz, hex, x, y, z, o) { const r = Math.max(rx, ry, rz); return this.add(r < 0.055 ? tinyBall : r < 0.13 ? midBall : unitBall, hex, x, y, z, { ...o, sx: rx, sy: ry, sz: rz }); }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); return g; }
   mesh(parent) { const m = new THREE.Mesh(this.geo(), skinMat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
 }
@@ -148,8 +148,10 @@ function toWorld(cx, cz, lx, lz, f) {
   return f === 'E' ? { x: cx + lz, z: cz - lx } : f === 'W' ? { x: cx - lz, z: cz + lx } : f === 'N' ? { x: cx - lx, z: cz - lz } : { x: cx + lx, z: cz + lz };
 }
 
+// back: extra metres of rooms behind the front part. The front keeps its place and its coordinates, the house grows away from the street.
+const HOUSES = {};
 function buildHouse(o) {
-  const { cx, cz, w, h, d, wall, doorW, doorH, roof, f, tex = 'wood' } = o, t = 0.32, g = new THREE.Group(), base = terrainY(cx, cz);
+  const back = o.back || 0, { w, h, wall, doorW, doorH, roof, f, tex = 'wood' } = o, d = o.d + back, { x: cx, z: cz } = toWorld(o.cx, o.cz, 0, -back / 2, f), t = 0.32, g = new THREE.Group(), base = terrainY(cx, cz);
   g.position.set(cx, base, cz); g.rotation.y = FACING[f]; scene.add(g);
   const at = (lx, lz) => toWorld(cx, cz, lx, lz, f), side = f === 'E' || f === 'W';
   const solid = (lx, lz, sw, sd, tag) => { const p = at(lx, lz); solidBox(p.x, p.z, side ? sd : sw, side ? sw : sd, tag); };
@@ -203,8 +205,15 @@ function buildHouse(o) {
     doorG.add(pv); leaf.push(pv);
   });
   const th = at(0, d / 2 - 0.2); DOORS.push({ L: leaf[0], R: leaf[1], x: th.x, z: th.z, open: 0 });
-  ROOFS.push({ g: roofG, x0: cx - (side ? d : w) / 2, x1: cx + (side ? d : w) / 2, z0: cz - (side ? w : d) / 2, z1: cz + (side ? w : d) / 2, k: 1, mats: null, top: base + h + rise });
-  return { g, roof: roofG, at, solid, base, rise };
+  ROOFS.push({ g: roofG, x0: cx - (side ? d : w) / 2, x1: cx + (side ? d : w) / 2, z0: cz - (side ? w : d) / 2, z1: cz + (side ? w : d) / 2, k: 1, mats: null, top: base + h + rise, floor: base + 0.17, ceil: base + h - 0.12 });
+  // what makes it look built rather than cut out: a stone foot, corner posts, windows at the back, flower boxes, dormers
+  const foot = (sw, sd, x, z) => addBox(g, sw, 0.36, sd, 0x7f8ba2, x, 0.18, z, { tex: 'stone', uv: 3 }); foot(w + 0.14, 0.14, 0, -d / 2 - 0.01); [-1, 1].forEach(s => { foot(0.14, d + 0.16, s * (w / 2 + 0.01), 0); foot(seg - 0.1, 0.14, s * (doorW / 2 + seg / 2 + 0.05), d / 2 + 0.01); for (const z of [-1, 1]) addBox(g, 0.26, h - 0.3, 0.26, trim, s * (w / 2 - 0.05), h / 2 + 0.14, z * (d / 2 - 0.05)); });
+  const nw = Math.max(2, Math.round(w / 3.4)); for (let i = 0; i < nw; i++) { const x = -w / 2 + w * (i + 0.5) / nw, y = Math.min(2.1, h - 1.3), z = -d / 2; addBox(g, 1.24, 1.3, 0.08, trim, x, y, z - 0.03); addBox(g, 1.02, 1.08, 0.06, 0xffd08a, x, y, z - 0.06, { emissive: 0xffa03c, emissiveIntensity: 0.55, cast: false }); addBox(g, 0.07, 1.08, 0.05, trim, x, y, z - 0.09, { cast: false }); addBox(g, 1.02, 0.07, 0.05, trim, x, y + 0.1, z - 0.09, { cast: false }); addBox(g, 1.4, 0.1, 0.24, 0xf3f7fd, x, y - 0.7, z - 0.12, { cast: false }); }
+  if (!o.bare) [-1, 1].forEach(s => { const bw = Math.min(seg - 0.9, 2.6), x = s * (doorW / 2 + seg / 2); if (bw < 0.8) return; addBox(g, bw, 0.22, 0.26, 0x7a4a24, x, sill - 0.12, d / 2 + 0.15, { tex: 'wood' }); const n = Math.round(bw / 0.24); for (let i = 0; i < n; i++) { const u = x - bw / 2 + bw * (i + 0.5) / n; addBall(g, 0.13, i % 2 ? 0x2a6540 : 0x357a4d, u, sill + 0.05, d / 2 + 0.16, { seg: 6 }); if (i % 2) addBall(g, 0.05, 0xd92d2d, u, sill + 0.13, d / 2 + 0.26, { seg: 6, cast: false }); } addBox(g, bw + 0.04, 0.05, 0.12, 0xf6f9ff, x, sill + 0.01, d / 2 + 0.24, { cast: false }); });
+  if (o.gable && w > 7.5) { const n = w > 13 ? 2 : 1; for (const s of n > 1 ? [-1, 1] : [1]) for (const e of [1, -1]) { const x = s * w * 0.27, z = e * d * 0.27, y = h + rise * 0.46 + 0.5; addBox(roofG, 1.5, 1.35, 1.5, wall, x, y, z, { tex }); addBox(roofG, 0.92, 0.8, 0.06, 0xffd08a, x, y + 0.06, z + e * 0.76, { emissive: 0xffa03c, emissiveIntensity: 0.9, cast: false }); addBox(roofG, 1.12, 0.1, 0.1, trim, x, y - 0.4, z + e * 0.78); addBox(roofG, 0.07, 0.8, 0.05, trim, x, y + 0.06, z + e * 0.8, { cast: false }); [-1, 1].forEach(k => { addBox(roofG, 1.12, 0.12, 1.9, roof, x + k * 0.44, y + 0.86, z, { rz: -k * 0.62 }); addBox(roofG, 1.16, 0.16, 1.96, 0xf3f7fd, x + k * 0.45, y + 0.98, z, { rz: -k * 0.62 }); }); } }
+  if (!back) return { g, roof: roofG, at, solid, base, rise };
+  const inner = new THREE.Group(), top2 = new THREE.Group(); inner.position.z = top2.position.z = back / 2; inner.userData.shell = g; g.add(inner); roofG.add(top2);
+  return { g: inner, roof: top2, at: (lx, lz) => at(lx, lz + back / 2), solid: (lx, lz, sw, sd, tag) => solid(lx, lz + back / 2, sw, sd, tag), base, rise };
 }
 
 // Chimney with drifting smoke

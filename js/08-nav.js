@@ -179,11 +179,15 @@ function walkActor(a, dt) {
     }
   }
   if (a.drive) { tvx = a.drive.x; tvz = a.drive.z; } // keyboard
-  const grip = a.grip || 11; a.vx = damp(a.vx, tvx, grip, dt); a.vz = damp(a.vz, tvz, grip, dt); if (Math.abs(a.vx) + Math.abs(a.vz) < 0.02) a.vx = a.vz = 0;
-  const p = resolveSolids(a.x + a.vx * dt, a.z + a.vz * dt, BODY_R); if (steep[keyAt(p.x, p.z)] && !steep[keyAt(a.x, a.z)]) { if (!steep[keyAt(p.x, a.z)]) p.z = a.z; else { p.x = a.x; if (steep[keyAt(a.x, p.z)]) p.z = a.z; } } // nobody walks up a cliff
+  const grip = a.grip || 11, slip = a.slip; a.slip = false; if (!slip) { a.vx = damp(a.vx, tvx, grip, dt); a.vz = damp(a.vz, tvz, grip, dt); } if (Math.abs(a.vx) + Math.abs(a.vz) < 0.02) a.vx = a.vz = 0;
+  const high = a.fly ? a.h - groundY(a.x, a.z) : 0, p = resolveSolids(a.x + a.vx * dt, a.z + a.vz * dt, BODY_R, high); if (RAMPS.length && a.x > 60 && Math.max(0, rampAt(p.x + Math.sign(a.vx) * 0.34, p.z + Math.sign(a.vz) * 0.34)) - Math.max(0, rampAt(a.x, a.z)) - high > 0.46) { p.x = a.x; p.z = a.z; } // the back and the sides of a ramp are a wall
+   if (steep[keyAt(p.x, p.z)] && !steep[keyAt(a.x, a.z)]) { if (!steep[keyAt(p.x, a.z)]) p.z = a.z; else { p.x = a.x; if (steep[keyAt(a.x, p.z)]) p.z = a.z; } } // nobody walks up a cliff
   const mx = p.x - a.x, mz = p.z - a.z, moved = Math.hypot(mx, mz); a.x = p.x; a.z = p.z;
-  a.sp = damp(a.sp, dt > 0 ? moved / dt : 0, 14, dt); a.walked = moved;
-  if (Math.hypot(tvx, tvz) > 0.3) a.yaw += wrapAngle(Math.atan2(tvx, tvz) - a.yaw) * (1 - Math.exp(-9 * dt));
+  a.sp = damp(a.sp, dt > 0 ? moved / dt : 0, 14, dt); a.walked = a.aim !== undefined && mx * Math.sin(a.yaw) + mz * Math.cos(a.yaw) < -moved * 0.3 ? -moved : moved; // stepping backwards
+  if (slip) { // on skates speed carries on, except into something solid
+    if (dt > 0) { const bx = mx / dt, bz = mz / dt, hit = Math.hypot(a.vx - bx, a.vz - bz); if (hit > 0.4) { a.vx = bx; a.vz = bz; if (hit > 4.6 && a.isPlayer) tumble('Ối, tông cái rầm! 🤕'); } } const v = Math.hypot(a.vx, a.vz); if (v > 0.5 && !(a.twirl > 0)) a.yaw += wrapAngle(Math.atan2(a.vx, a.vz) - a.yaw) * (1 - Math.exp(-8 * dt));
+  } else if (a.aim !== undefined) a.yaw += wrapAngle(a.aim - a.yaw) * (1 - Math.exp(-16 * dt)); // first person: the body faces where the eyes look
+  else if (Math.hypot(tvx, tvz) > 0.3) a.yaw += wrapAngle(Math.atan2(tvx, tvz) - a.yaw) * (1 - Math.exp(-9 * dt));
 }
 function replan(a) { const p = findPath(a.x, a.z, a.nav.goal, still(a)); if (p) { a.nav.path = p; a.nav.i = 0; a.nav.best = 1e9; } }
 

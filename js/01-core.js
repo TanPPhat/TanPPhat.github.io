@@ -8,6 +8,7 @@ if (typeof THREE === 'undefined') { window.__villageStop = true; document.getEle
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const TAU = Math.PI * 2, WORLD = { x0: -114, z0: -146, size: 228 }, WX1 = WORLD.x0 + WORLD.size, WZ1 = WORLD.z0 + WORLD.size;
 const COARSE = window.matchMedia('(pointer: coarse)').matches;
+let MAXED = false; // the "Max" setting: everything drawn, at any distance
 
 let rnd = Math.random; // the sim only draws from rnd(), so a test run can be seeded
 function seedRandom(s) {
@@ -41,17 +42,17 @@ const ZONES = {
   },
   vinyl: {
     name: 'Gác Đĩa Than & Kệ Link Trò Chơi', x: -20, z: -18, camDist: 28,
-    desc: 'Lựa đĩa trong thùng, đặt lên mâm rồi đeo tai nghe nghe thử. Bên cạnh là mái che 3 máy arcade. Bấm nút bên dưới để đổi nhạc nền.',
+    desc: 'Lựa đĩa trong thùng, đặt lên mâm rồi đeo tai nghe nghe thử. Phía sau có phòng nghe và phòng thu, bên cạnh là mái che 3 máy arcade. Bấm nút bên dưới để đổi nhạc nền.',
     channels: ['#gác-đĩa-than', '#kệ-link-trò-chơi'], hasMusicPicker: true
   },
   library: {
     name: 'Thư Viện — Library', x: -54, z: -12, camDist: 26,
-    desc: 'Lấy sách từ kệ, ngồi bàn đèn xanh học tiếng Đức, đọc xong cất lại đúng kệ.',
+    desc: 'Lấy sách từ kệ, ngồi bàn đèn xanh học tiếng Đức, đọc xong cất lại đúng kệ. Phía sau kệ là phòng tự học và kho sách quý.',
     channels: ['#học-tiếng-đức', 'Library']
   },
   factory: {
     name: 'Xưởng Rùa Noel', x: -3, z: -41, camDist: 30,
-    desc: 'Rùa-Bot vác gỗ từ bãi vào xưởng, cưa, đóng hộp quà rồi chất lên xe trượt trước cửa. Người Gửi Thư chở quà ra cây thông.',
+    desc: 'Rùa-Bot vác gỗ từ bãi vào xưởng, cưa, đóng hộp quà rồi chất lên xe trượt trước cửa. Phía sau là kho quà và phòng sơn. Người Gửi Thư chở quà ra cây thông.',
     channels: ['#xưởng-rùa-noel', '#bản-tin-quản-gia']
   },
   shrine: {
@@ -69,9 +70,14 @@ const ZONES = {
     desc: 'Ngồi băng ghế ven hồ xỏ giày rồi ra vòng trượt. Khu câu cá nằm riêng sau hàng cọc tiêu, có cầu gỗ và một hố câu ngoài băng.',
     channels: ['Hồ Trượt Băng', 'Cầu Câu Cá Mùa Đông']
   },
+  icepark: {
+    name: 'Công Viên Băng', x: 78, z: 38, camDist: 44, yaw: -0.5, pitch: 0.42,
+    desc: 'Trượt từ hồ qua cổng băng là tới. Có đồi cao với đường băng lao dốc, bệ phóng lớn bay qua hàng quà, bàn nhảy, sóng băng, khúc gỗ để nhảy qua và hàng cọc để lách. Space để nhảy, bấm lần nữa trên không để xoay 360°.',
+    channels: ['Công Viên Băng', 'Đường Lao Dốc']
+  },
   afk: {
     name: 'Nhà Trọ AFK', x: -47, z: 48, camDist: 28,
-    desc: 'Sáu giường, một lò sưởi và ghế bành. Sau 11 giờ đêm nơi này thường kín chỗ, ai không còn giường thì ngủ gật bên lò sưởi.',
+    desc: 'Khu khách của làng, sáu phòng riêng, sảnh có lò sưởi. Chủ trọ là Tín, lâu lâu xuống quầy thu tiền. Phòng 4 giảm nửa giá, lý do thì hỏi Tín.',
     channels: ['Phòng Ngủ (AFK)', 'Phòng Kín Nửa Đêm']
   },
   clock: {
@@ -91,13 +97,14 @@ const ZONES = {
   },
   peak: {
     name: 'Đỉnh Ngắm Cảnh & Góc Trốn Tìm Của Tín', x: 2, z: -98, camDist: 34, yaw: 2.75, pitch: 0.3,
-    desc: 'Leo đường dốc zigzag lên đỉnh. Tín ở căn chòi trên này và trốn quanh đỉnh núi. Có lan can, ống nhòm, ghế và bếp lửa để ngồi ngắm cả làng.',
-    channels: ['Góc Trốn Tìm Của Tín', 'Đài Ngắm Cảnh']
+    desc: 'Leo đường dốc zigzag lên đỉnh. Tín ở căn chòi trên này: ngồi máy tính làm thiết kế, quản nhà trọ từ xa, rảnh thì trốn quanh đỉnh núi. Có lan can, ống nhòm, ghế và bếp lửa để ngồi ngắm cả làng.',
+    channels: ['Góc Trốn Tìm Của Tín', 'Tín nhận thiết kế', 'Đài Ngắm Cảnh']
   }
 };
 
 const LAKE = { x: 42, z: 38, y: -0.06 };
 const PLAZA = { x: 1, z: 4, r: 15.5 };
+const ICEPARK = { x: 75, z: 38, rx: 13.5, rz: 12.5, foot: 88, top: 100, h: 5.2, lane: 2.6 }, RAMPS = []; // the ice park: a second sheet of ice, a hill with an ice run, ramps (06b-icepark.js)
 
 // ---- the lookout mountain: a flat top, steep sides, and one zigzag trail carved into the front
 const PEAK = { x: 2, z: -104, h: 31, top: 15, foot: 48, wide: 1.12 };
@@ -118,6 +125,10 @@ function rawHeight(x, z) {
   h += Math.max(0, 6.6 * Math.exp(-(dxN * dxN + dzN * dzN) * 1.8) - 0.4);
   const dxL = (x - LAKE.x) / 16.5, dzL = (z - LAKE.z) / 14, r2L = dxL * dxL + dzL * dzL;
   if (r2L < 1) h -= Math.min(0.32, (1 - r2L) * 0.45);
+  if (x > 50 && z > 10 && z < 66) {
+    const I = ICEPARK, u = (x - I.x) / (I.rx + 1.3), v = (z - I.z) / (I.rz + 1.3), r2 = Math.min(u * u + v * v, x < 66 ? ((z - I.z) / 3.95) ** 2 : 9); if (r2 < 1 && r2L >= 1) h -= Math.min(0.32, (1 - r2) * 0.45); else if (r2 < 1) h = Math.min(h, -Math.min(0.32, (1 - r2) * 0.45));
+    if (x > I.foot) h += I.h * Math.min(1, (x - I.foot) / (I.top - I.foot)) * (1 - smooth(clamp((x - 104) / 9.5, 0, 1))) * (1 - smooth(clamp((Math.abs(z - I.z) - 5) / 12, 0, 1)));
+  }
   const r = Math.hypot((x - PEAK.x) / PEAK.wide, z - PEAK.z);
   if (r < PEAK.foot) {
     const t = clamp((PEAK.foot - r) / (PEAK.foot - PEAK.top), 0, 1), mid = 4 * t * (1 - t), crag = Math.sin(x * 0.41 + z * 0.23) * 1.1 + Math.sin(x * 0.19 - z * 0.52) * 1.2 + Math.sin(x * 0.83 + z * 0.71) * 0.5;
@@ -135,7 +146,12 @@ function terrainY(x, z) {
   return a + b <= 1 ? H[o] + a * (H[o + 1] - H[o]) + b * (H[o + HF.n] - H[o]) : H[o + HF.n + 1] + (1 - a) * (H[o + HF.n] - H[o + HF.n + 1]) + (1 - b) * (H[o + 1] - H[o + HF.n + 1]);
 }
 const slopeAt = (x, z) => Math.hypot(terrainY(x + 0.5, z) - terrainY(x - 0.5, z), terrainY(x, z + 0.5) - terrainY(x, z - 0.5));
-function isOnLake(x, z) { const dx = (x - LAKE.x) / 15.2, dz = (z - LAKE.z) / 12.8; return dx * dx + dz * dz < 1; }
+function isOnLake(x, z) { const dx = (x - LAKE.x) / 15.2, dz = (z - LAKE.z) / 12.8; if (dx * dx + dz * dz < 1) return true; if (x < 54 || x > 89) return false; if (x < 64 && Math.abs(z - ICEPARK.z) < 3.2) return true; const u = (x - ICEPARK.x) / ICEPARK.rx, v = (z - ICEPARK.z) / ICEPARK.rz; return u * u + v * v < 1; } // lake, channel, ice park
+const inRun = (x, z) => x > ICEPARK.foot - 0.6 && x < ICEPARK.top + 3 && Math.abs(z - ICEPARK.z) < ICEPARK.lane;
+function rampAt(x, z) { // how high a ramp is here, -1 where there is none. dir: which way along x it rises, prof: [how far along, how high]
+  if (x < 60 || x > 90) return -1; for (const r of RAMPS) { const u = (x - r.x) * r.dir; if (u < 0 || u > r.len || Math.abs(z - r.z) > r.w / 2) continue; const p = r.prof; let i = 0; while (i < p.length - 2 && u > p[i + 1][0]) i++; return lerp(p[i][1], p[i + 1][1], (u - p[i][0]) / (p[i + 1][0] - p[i][0])); } return -1;
+}
+const iceAt = (x, z) => inRun(x, z) || isOnLake(x, z) && (rampAt(x, z) >= 0 || groundY(x, z) <= LAKE.y + 0.01);
 
 const PLATFORMS = []; // raised floors: {cx, cz, hw, hd, y}
 function addPlatform(cx, cz, w, d, y) { PLATFORMS.push({ cx, cz, hw: w / 2, hd: d / 2, y }); }
@@ -147,7 +163,7 @@ const onPlaza = (x, z) => Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r;
 // Height a foot actually lands on (floor, dock, shrine slab, road...), not just the snow under it
 function groundY(x, z) {
   let y = terrainY(x, z);
-  if (isOnLake(x, z)) y = LAKE.y;
+  if (isOnLake(x, z)) y = LAKE.y + Math.max(0, rampAt(x, z));
   if (onRoad(x, z)) y += 0.09; else if (onPlaza(x, z)) y += 0.07; else if (z < -48) { const t = trailAt(x, z); if (t && t.d < 1.5) y += 0.05; }
   for (const p of PLATFORMS) if (x > p.cx - p.hw && x < p.cx + p.hw && z > p.cz - p.hd && z < p.cz + p.hd && p.y > y) y = p.y;
   return y;
@@ -391,10 +407,11 @@ function segClear(ax, az, bx, bz, r) {
   for (let i = 0; i <= n; i++) if (clearance(ax + dx * i / n, az + dz * i / n) < r) return false;
   return true;
 }
-function resolveSolids(x, z, r) {
+function resolveSolids(x, z, r, over = 0) { // over: how high above the ground, somebody in the air clears low things. soft: ramps, only paths go around them
   for (let pass = 0; pass < 4; pass++) {
     let hit = false;
     for (const s of solidsNear(x, z)) {
+      if (s.soft || s.low && over > s.low - 0.2) continue;
       if (s.r) {
         const t = s.seg ? segX(s, x, z) : 0, qx = s.x + (s.seg ? s.ex * t : 0), qz = s.z + (s.seg ? s.ez * t : 0), dx = x - qx, dz = z - qz, d = Math.hypot(dx, dz), m = s.r + r;
         if (d < m) { hit = true; if (d > 1e-4) { x = qx + dx / d * m; z = qz + dz / d * m; } else x += m; }
@@ -413,7 +430,7 @@ function resolveSolids(x, z, r) {
 }
 
 const CLICKABLES = [], SEATS = [], SPOTS = []; // every place an actor stands to do something
-function clickable(obj, info) { obj.userData.clickInfo = info; CLICKABLES.push(obj); }
+function clickable(obj, info) { obj = obj.userData.shell || obj; obj.userData.clickInfo = info; CLICKABLES.push(obj); }
 // A spot: where to stand (x,z), what to look at (fx,fz), who has booked it (by)
 function spot(tag, x, z, fx, fz) { const s = { tag, x, z, fx, fz, by: null }; SPOTS.push(s); return s; }
 

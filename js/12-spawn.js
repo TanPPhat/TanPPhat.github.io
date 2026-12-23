@@ -4,7 +4,7 @@ for (const n of npcs) n.script = (n.brain || villager)(n);
 
 // ---- meeting on the road: stop, talk, then carry on with whatever they were doing
 const chats = [];
-const QUIET = { none: 1, cup: 1, book: 1, letter: 1, card: 1, clip: 1, lantern: 1, nuts: 1, ginger: 1, bun: 1 };
+const QUIET = { none: 1, book: 1, letter: 1, card: 1, clip: 1, lantern: 1 }; for (const g in GOODS) QUIET[g] = 1;
 const indoors = a => ROOFS.some(r => !r.open && a.x > r.x0 - 1.5 && a.x < r.x1 + 1.5 && a.z > r.z0 - 1.5 && a.z < r.z1 + 1.5);
 let chatScan = 0;
 function updateChats(dt) {
@@ -44,13 +44,14 @@ function* mingle(n, spots, at, stop) {
 }
 function callVillage() { for (const n of npcs) if (!n.fest && simTime > (n.callAt || 0) && !n.chat && (!n.anchored || n.seat) && n.gear !== 'skis' && n.gear !== 'skates' && n.pose !== 'lie' && n.name !== 'Barista') { if (fam.n.includes(n)) { fam.n.splice(fam.n.indexOf(n), 1); n.atTable = false; } n.script = festive(n); } }
 
+const visitors = () => net.friends.size ? [player, ...net.friends.values()] : [player];
 function updateVillage(dt) {
   simTime += dt; tow.u = (tow.u + dt * 3 / (tow.len * 2)) % 1; tow.bars.forEach((b, i) => { b.u = (tow.u + i / tow.n) % 1; });
-  updateChats(dt); updateFamily(dt); updateBalls(dt); if (fest.gather) callVillage(); for (let i = crumbs.length - 1; i >= 0; i--) if ((crumbs[i].t -= dt) <= 0) crumbs.splice(i, 1);
-  for (const n of npcs) {
+  updateBalls(dt); if (net.on) friendMeals(dt); for (let i = crumbs.length - 1; i >= 0; i--) if ((crumbs[i].t -= dt) <= 0) crumbs.splice(i, 1);
+  if (net.guest) showVillage(dt); else { updateChats(dt); updateFamily(dt); if (fest.gather) callVillage(); const seen = visitors(); for (const n of npcs) {
     n.dt = dt; if (n.speechT > 0 && (n.speechT -= dt) <= 0) n.speech = ''; if (n.lookT > 0 && (n.lookT -= dt) <= 0) n.lookAt = null; n.chatCd -= dt; n.helloCd -= dt; n.cold = clamp(n.cold + (indoors(n) ? -0.01 : 0.0035) * dt, 0, 1.5); n.tired = clamp(n.tired + (n.seat || n.pose === 'lie' ? 0 : 0.0026) * dt, 0, 1.5); n.hungry = clamp(n.hungry + 0.0028 * dt, 0, 1.5);
     if (n.chat) { const o = n.chat.a === n ? n.chat.b : n.chat.a; face(n, o.x, o.z, dt); n.pose = n.chat.who === n ? 'talk' : 'listen'; } else if (n.script.next().done) n.script = (n.brain || villager)(n);
-    if (n.helloCd <= 0 && !n.chat && n.pose !== 'lie' && n.pose !== 'pray' && n.pose !== 'ski' && n.pose !== 'cover' && dist2D(n, player) < 3.2) { n.helloCd = between(50, 90); n.lookAt = player; n.lookT = 3; if (n.pose !== 'crouch') n.wave = 1.5; if (!n.speech) say(n, hello(n), 2.8); }
-  }
-  for (const a of actors) walkActor(a, dt); separate();
+    if (n.helloCd <= 0 && !n.chat && n.pose !== 'lie' && n.pose !== 'pray' && n.pose !== 'ski' && n.pose !== 'cover') { const to = seen.find(q => dist2D(n, q) < 3.2); if (to) { n.helloCd = between(50, 90); n.lookAt = to; n.lookT = 3; if (n.pose !== 'crouch') n.wave = 1.5; if (!n.speech) say(n, hello(n, to), 2.8); } }
+  } }
+  for (const a of actors) walkActor(a, dt); separate(); for (const a of actors) flight(a, dt); updateCones(dt);
 }

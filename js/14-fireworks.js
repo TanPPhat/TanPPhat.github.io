@@ -73,8 +73,8 @@ function startShow(big, key = String(villageNow().getFullYear()), from = 0) {
   L.sort((a, b) => a.t - b.t); while (L.length && L[0].t < from) L.shift(); if (from > show12.fly) show12.fly = 0; show12.on = true; show12.t = from; show12.big = big; show12.key = key; fest.show = true; fest.cheer = big ? 9 : 3; lookUp(3.4); if (big && from < 20) playSong(new Date(villageNow()).getMonth() === 11 ? 'wish' : 'auld');
 }
 // tilt the camera to the sky, unless the visitor is steering; put it back afterwards
-function lookUp(t) { if (time - (cam.touched === undefined ? -99 : cam.touched) < 6 || cam.indoor) return; if (!show12.back) show12.back = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.wantDist }; cam.wantDist = clamp(cam.wantDist, 16, 34); cam.tween = { yaw: 0.02, pitch: camera.aspect < 0.8 ? -0.42 : -0.3, t }; }
-function lookDown() { const b = show12.back; show12.back = null; if (b && cam.pitch < 0.08 && !cam.tween) { cam.tween = { yaw: b.yaw, pitch: b.pitch, t: 3 }; cam.wantDist = b.dist; } }
+function lookUp(t) { if (time - (cam.touched === undefined ? -99 : cam.touched) < 6 || cam.indoor) return; if (!show12.back) show12.back = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.wantDist }; if (!upClose()) cam.wantDist = clamp(cam.wantDist, 16, 34); cam.tween = { yaw: 0.02, pitch: camera.aspect < 0.8 ? -0.42 : -0.3, t }; }
+function lookDown() { const b = show12.back; show12.back = null; if (b && cam.pitch < 0.08 && !cam.tween) { cam.tween = { yaw: b.yaw, pitch: b.pitch, t: 3 }; if (!upClose()) cam.wantDist = Math.max(7, b.dist); } }
 const countEl = document.getElementById('count'); let countTxt = '', countT = 0;
 function banner(html, secs = 1.2, small = false) { countT = secs; if (html !== countTxt) { countTxt = html; countEl.innerHTML = html; countEl.classList.toggle('small', small); } countEl.classList.add('show'); }
 function updateFest(dt, t) {

@@ -6,7 +6,7 @@ if (typeof THREE === 'undefined') { window.__villageStop = true; document.getEle
 // 1. HELPERS, ZONES & GROUND HEIGHT
 // =========================================================
 const DEBUG = new URLSearchParams(location.search).has('debug');
-const TAU = Math.PI * 2, WORLD = { x0: -148, z0: -160, size: 304 }, WX1 = WORLD.x0 + WORLD.size, WZ1 = WORLD.z0 + WORLD.size;
+const TAU = Math.PI * 2, WORLD = { x0: -190, z0: -208, size: 396 }, WX1 = WORLD.x0 + WORLD.size, WZ1 = WORLD.z0 + WORLD.size;
 const COARSE = window.matchMedia('(pointer: coarse)').matches;
 let MAXED = false; // the "Max" setting: everything drawn, at any distance
 
@@ -31,7 +31,7 @@ const ZONES = {
     channels: ['#cổng-cây-thông', 'Sân Khấu Giáng Sinh', 'Chuyện Bên Lò Sưởi', 'Gác Radio Mixi']
   },
   checkin: {
-    name: 'Cổng Kiểm Soát & Nhận Phòng', x: 0, z: 28, camDist: 30,
+    name: 'Cổng Kiểm Soát & Nhận Phòng', x: 0, z: 78, camDist: 30,
     desc: 'Khách mới ghé Quầy Nhận Phòng làm thẻ ID, qua barie rồi đọc Bảng Nội Quy. Bên phải là chốt AutoMod, bảo vệ ghi Sổ Trực Đêm tại đây giữa các vòng tuần tra.',
     channels: ['#quầy-nhận-phòng', '#nội-quy-mùa-đông', '#nhật-ký-automod', '#sổ-trực-đêm', '#sổ-ân-nhân']
   },
@@ -76,17 +76,17 @@ const ZONES = {
     channels: ['Công Viên Băng', 'Đường Lao Dốc']
   },
   station: {
-    name: 'Ga Tàu Làng Giáng Sinh', x: 0, z: 82, camDist: 46, yaw: 0.35, pitch: 0.34,
+    name: 'Ga Tàu Làng Giáng Sinh', x: 0, z: 106, camDist: 46, yaw: 0.35, pitch: 0.34,
     desc: 'Cứ hai phút có một chuyến tàu hơi nước chạy vòng quanh làng: qua mặt biển, chui hầm dưới núi rồi vòng sau đồi tuyết. Lên tàu bằng phím E lúc tàu đậu. Nghe nói cột gạch giữa sân ga số 9 và số 10 hơi lạ…',
     channels: ['Sân Ga Số 9', 'Tàu Giáng Sinh']
   },
   harbour: {
-    name: 'Biển & Bến Cảng', x: -98, z: 62, camDist: 56, yaw: -0.9, pitch: 0.34,
+    name: 'Biển & Bến Cảng', x: -118, z: 62, camDist: 56, yaw: -0.9, pitch: 0.34,
     desc: 'Bến đá có tàu cá, cần cẩu và chợ cá nhỏ. Đi hết cầu gỗ là Ga Biển, tàu lửa ghé ngay trên mặt nước. Cuối đê có ngọn hải đăng, tối quét đèn ra khơi.',
     channels: ['Bến Cảng', 'Ga Biển', 'Hải Đăng']
   },
   afk: {
-    name: 'Nhà Trọ AFK', x: -47, z: 48, camDist: 28,
+    name: 'Nhà Trọ AFK', x: -13.5, z: 65, camDist: 28,
     desc: 'Khu khách của làng, sáu phòng riêng, sảnh có lò sưởi. Chủ trọ là Tín, lâu lâu xuống quầy thu tiền. Phòng 4 giảm nửa giá, lý do thì hỏi Tín.',
     channels: ['Phòng Ngủ (AFK)', 'Phòng Kín Nửa Đêm']
   },
@@ -101,9 +101,19 @@ const ZONES = {
     channels: ['Chợ Giáng Sinh']
   },
   family: {
-    name: 'Nhà Ông Bà', x: -12, z: 45, camDist: 27,
+    name: 'Nhà Ông Bà', x: -65, z: 51, camDist: 27,
     desc: 'Gia đình bảy người từ em bé tới ông bà. Ban ngày mỗi người một việc, tới bữa thì cả nhà quây quần quanh gà tây rồi mở quà bên cây thông.',
     channels: ['Tiệc Gà Tây', 'Góc Mở Quà']
+  },
+  fair: {
+    name: 'Hội Chợ Mùa Đông', x: 48, z: 74, camDist: 46, yaw: -0.7, pitch: 0.3,
+    desc: 'Đu quay Sao Băng cao hai mươi mét, vòng xoay tuần lộc gỗ của Bác Gỗ, cây Búa Thần và quầy kẹo bông. Canh đúng giờ bắn pháo hoa mà leo đu quay là chỗ đẹp nhất làng.',
+    channels: ['Hội Chợ Mùa Đông', 'Đu Quay Sao Băng']
+  },
+  shops: {
+    name: 'Phố Tiệm Giáng Sinh', x: 0, z: 46, camDist: 34, yaw: 0.2, pitch: 0.3,
+    desc: 'Năm tiệm nối từ quảng trường ra cổng làng: tiệm may Cô Lụa có gương thử đồ, tiệm quà lưu niệm, lò bánh, tiệm đồ chơi và nhà kính mùa hè.',
+    channels: ['Tiệm May Cô Lụa', 'Tiệm Quà Lưu Niệm']
   },
   peak: {
     name: 'Đỉnh Ngắm Cảnh & Góc Trốn Tìm Của Tín', x: 2, z: -98, camDist: 34, yaw: 2.75, pitch: 0.3,
@@ -118,9 +128,9 @@ const ICEPARK = { x: 84, z: 38, rx: 22, rz: 17.5, foot: 103, top: 125, h: 11, la
 
 const SKIHILL = { x: 86, z: -80, h: 25, r: 38.5 }, KICKS = []; // the ski hill; KICKS: snow ramps on it {x, z, dx, dz, len, w, h}
 // ---- the sea: everything west of a wavy coast and south of the northern woods. seaD: how far out from the shore, negative on land
-const coastX = z => -98 + 4 * Math.sin(z * 0.052) + 2.4 * Math.sin(z * 0.131 + 1), seaD = (x, z) => Math.min(coastX(z) - x, z + 30 + 3.5 * Math.sin(x * 0.08)), SEA = { y: -0.75, bed: -3.4 };
+const coastX = z => -118 + 4 * Math.sin(z * 0.052) + 2.4 * Math.sin(z * 0.131 + 1), seaD = (x, z) => Math.min(coastX(z) - x, z + 30 + 3.5 * Math.sin(x * 0.08)), SEA = { y: -0.75, bed: -3.4 };
 // ---- the railway: one round of a rounded rectangle about the whole village. railD: distance from the track, negative inside
-const RAIL = { cx: 7.5, cz: -24, hx: 135.5, hz: 116, R: 36 }, railD = (x, z) => { const a = Math.abs(x - RAIL.cx) - RAIL.hx + RAIL.R, b = Math.abs(z - RAIL.cz) - RAIL.hz + RAIL.R; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - RAIL.R; };
+const RAIL = { cx: -2.5, cz: -12, hx: 145.5, hz: 128, R: 36 }, railD = (x, z) => { const a = Math.abs(x - RAIL.cx) - RAIL.hx + RAIL.R, b = Math.abs(z - RAIL.cz) - RAIL.hz + RAIL.R; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - RAIL.R; };
 const railSpot = (x, z) => { const a = x - RAIL.cx, b = z - RAIL.cz, u = Math.abs(a) - RAIL.hx + RAIL.R, v = Math.abs(b) - RAIL.hz + RAIL.R, sx = Math.sign(a) || 1, sz = Math.sign(b) || 1; if (u > 0 && v > 0) { const l = Math.hypot(u, v); return [RAIL.cx + sx * (RAIL.hx - RAIL.R + u / l * RAIL.R), RAIL.cz + sz * (RAIL.hz - RAIL.R + v / l * RAIL.R)]; } return u > v ? [RAIL.cx + sx * RAIL.hx, z] : [x, RAIL.cz + sz * RAIL.hz]; }; // the nearest point of the track
 const TUNNEL_H = 6.4; // where the land is higher than this on the line, the train goes underneath
 

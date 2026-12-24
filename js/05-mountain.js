@@ -5,11 +5,11 @@
 const BEDS = [];
 // A bed stands with its head against the back wall of a house; people sit on the foot end, then lie back
 // A bed for one, or a double bed (two sleepers, each with half of the quilt). Returns one entry per sleeper
-function buildBed(b, lx, lz, hex, tag, two = false) {
-  const g = b.g, wood = 0x7a4a24, w = two ? 2.44 : 1.5; addBox(g, w, 0.4, 3.1, wood, lx, 0.38, lz, { tex: 'wood' }); addBox(g, w - 0.1, 0.24, 2.98, 0xf6f1e6, lx, 0.7, lz); addBox(g, w + 0.12, 1.25, 0.14, wood, lx, 0.8, lz - 1.6, { tex: 'wood' }); addBox(g, w + 0.12, 0.7, 0.12, wood, lx, 0.5, lz + 1.6, { tex: 'wood' }); b.solid(lx, lz, w + 0.12, 3.3, 'bed');
+function buildBed(b, lx, lz, hex, tag, two = false, wood = 0x7a4a24) {
+  const g = b.g, w = two ? 2.44 : 1.5; addBox(g, w, 0.4, 3.1, wood, lx, 0.38, lz, { tex: 'wood' }); addBox(g, w - 0.1, 0.24, 2.98, 0xf6f1e6, lx, 0.7, lz); addBox(g, w + 0.12, 1.25, 0.14, wood, lx, 0.8, lz - 1.6, { tex: 'wood' }); addBox(g, w + 0.12, 0.7, 0.12, wood, lx, 0.5, lz + 1.6, { tex: 'wood' }); b.solid(lx, lz, w + 0.12, 3.3, 'bed');
   const out = (two ? [-0.6, 0.6] : [0]).map(k => {
     const x = lx + k, hw = two ? 0.6 : 0.75; addBox(g, 1.0, 0.2, 0.62, 0xffffff, x, 0.9, lz - 1.12); const q = new THREE.Group(); q.userData.dyn = true; g.add(q); addBox(q, hw * 2, 0.16, 1.75, hex, x, 0.88, lz + 0.6); addBox(q, hw * 2 + (two ? 0 : 0.02), 0.17, 0.3, 0xf6ead0, x, 0.885, lz - 0.2); for (const s of two ? [Math.sign(k)] : [-1, 1]) addBox(q, 0.06, 0.5, 1.75, hex, x + s * (hw - 0.01), 0.62, lz + 0.6); addBox(q, hw * 2 - 0.02, 0.5, 0.05, hex, x, 0.62, lz + 1.44);
-    const p = b.at(x, lz + 1.28), s = b.at(x, lz + 1.6 + 0.62), o = b.at(x, lz + 6), e = b.at(x, lz + 1.2), B = { x: p.x, z: p.z, ex: e.x, ez: e.z, y: 0.82, base: b.base + 0.17, yaw: Math.atan2(o.x - p.x, o.z - p.z), quilt: q, tag, by: null }; B.spot = spot('bed', s.x, s.z, o.x, o.z); BEDS.push(B); return B;
+    const p = b.at(x, lz + 1.28), S = b.spotAt || [0, 2.22], s = b.at(x + S[0], lz + S[1]), o = b.spotAt ? b.at(x + S[0] * 4, lz + S[1]) : b.at(x, lz + 6), e = b.at(x, lz + 1.2), B = { x: p.x, z: p.z, ex: e.x, ez: e.z, y: 0.82, base: b.base + 0.17, yaw: Math.atan2(o.x - p.x, o.z - p.z), quilt: q, tag, by: null }; B.spot = spot('bed', s.x, s.z, o.x, o.z); BEDS.push(B); return B;
   }); return two ? out : out[0];
 }
 function buildArmchair(x, z, fx, fz, tag, hex = 0x8f3d34) {
@@ -77,7 +77,7 @@ let TELESCOPE, TIN_BED;
 }
 const HUT = pk(-4.9, -5.0), SEEK_BASE = spot('seek-base', ...Object.values(pk(1.2, -1.5)), ...Object.values(pk(1.2, -3))), HIDES = [];
 { // Tín's hut
-  const b = HOUSES.tin = buildHouse({ cx: HUT.x, cz: HUT.z, w: 8.6, sign: 3.4, h: 3.9, d: 6.4, wall: 0x9a6236, doorW: 1.9, doorH: 3.05, roof: 0x6b2f2a, f: 'S', gable: true, lamp: 0xff9f5a }), g = b.g; buildChimney(b, 2.9, -1.2, 4.7, 1.9); addSign(g, '⛺ CHÒI TÍN · THIẾT KẾ', 3.4, 0.42, 0, 3.4, 4.04, { bg: '#5a1a2e', fg: '#ffe0b0' });
+  const b = HOUSES.tin = buildHouse({ cx: HUT.x, cz: HUT.z, w: 8.6, sign: 3.4, h: 3.9, d: 6.4, wall: 0xb0743c, floor: 0xc08a54, skin: 'plank', trim: 0x5a3117, doorW: 1.9, doorH: 3.05, roof: 0x5a2f2a, roofs: 'front', rise: 2.1, eave: 1.15, rake: 1.2, f: 'S', winK: 'lattice', winW: 1.3, shutter: 0xc0392b, box: 0x5a3117, balcony: 7.4, eye: 0, barge: 0x5a3117, bulbs: 0, lamp: 0xff9f5a, lamps: [[-1.6, 0.6]], shadeHex: 0x5a3f7a }), g = b.g; buildChimney(b, 2.9, -1.2, 4.7, 1.9); addSign(b.roof, '⛺ CHÒI TÍN · THIẾT KẾ', 2.7, 0.4, 0, 4.62, 3.28, { bg: '#5a1a2e', fg: '#ffe0b0' });
   TIN_BED = buildBed(b, 3.0, -1.2, 0xc22f55, 'tin'); clickable(g, { name: 'Chòi của Tín', desc: 'Phòng ngủ một bên, góc máy tính một bên. Tín ngồi đây làm thiết kế và trông nhà trọ từ xa.', channels: ['Góc Trốn Tìm Của Tín'] });
   const p = pk(1.2, -3.1), s = new THREE.Group(); s.position.set(p.x, PEAK.h, p.z); scene.add(s); addBox(s, 0.2, 1.9, 0.2, 0x7a4a24, 0, 0.95, 0, { tex: 'wood' }); addBox(s, 2.4, 0.74, 0.1, 0x8a5426, 0, 2.2, 0); [1, -1].forEach(k => addSign(s, ['GÓC TRỐN TÌM', 'CỦA TÍN'], 2.3, 0.64, 0, 2.2, k * 0.065, { bg: '#5a1a2e', fg: '#ffe0b0', ry: k > 0 ? 0 : Math.PI })); addBox(s, 2.5, 0.1, 0.2, 0xf3f7fd, 0, 2.62, 0); solidCircle(p.x, p.z, 0.3, 'seek-sign'); clickable(s, ZONES.peak);
   const rock = (dx, dz, r) => { const q = pk(dx, dz); buildRock(q.x, q.z, r); return [q.x, q.z, r]; }, pine = (dx, dz, k) => { const q = pk(dx, dz); buildPine(q.x, q.z, k); return [q.x, q.z, 1.7 * k]; };

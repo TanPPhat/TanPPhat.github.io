@@ -4,7 +4,7 @@ for (const n of npcs) n.script = (n.brain || villager)(n);
 
 // ---- meeting on the road: stop, talk, then carry on with whatever they were doing
 const chats = [];
-const QUIET = { none: 1, book: 1, letter: 1, card: 1, clip: 1, lantern: 1 }; for (const g in GOODS) QUIET[g] = 1;
+const QUIET = { none: 1, book: 1, letter: 1, card: 1, clip: 1, lantern: 1 }; for (const g in { ...GOODS, ...KEEPSAKES }) QUIET[g] = 1;
 const indoors = a => ROOFS.some(r => !r.open && a.x > r.x0 - 1.5 && a.x < r.x1 + 1.5 && a.z > r.z0 - 1.5 && a.z < r.z1 + 1.5);
 let chatScan = 0;
 function updateChats(dt) {

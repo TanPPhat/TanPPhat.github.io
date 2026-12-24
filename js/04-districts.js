@@ -61,51 +61,51 @@ const DANCE_SPOTS = [[7.7, -0.6], [7.9, 1.7], [7.7, 4.2], [6, 0.5], [6.1, 2.9], 
 
 // --- 2. GATE: arch, reception, AutoMod post, rules board, fence ---
 let barrier;
-const RECEPTION_POS = { x: -6.8, z: 27.85, yaw: 0 };
-const RECEPTION_LINE = [spot('reception', -6.8, 30.45, -6.8, 28), spot('reception', -6.8, 32.0, -6.8, 28), spot('reception', -6.8, 33.5, -6.8, 28)];
-const RULE_SPOTS = [-7.2, -5.8, -4.4].map(x => spot('rules', x, 23.2, x * 0.4 - 3.5, 21.5));
-const GUARD_DESK = spot('guard-desk', 6.8, 31.5, 6.8, 30.2), GUARD_GATE = spot('guard-gate', 4.1, 30.4, -0.5, 31.2);
+const RECEPTION_POS = { x: -6.8, z: 77.85, yaw: 0 };
+const RECEPTION_LINE = [spot('reception', -6.8, 80.45, -6.8, 78), spot('reception', -6.8, 82, -6.8, 78), spot('reception', -6.8, 83.5, -6.8, 78)];
+const RULES = { x: -12.6, z: 80.4 }, RULE_SPOTS = [-1.4, 0, 1.4].map(k => spot('rules', RULES.x + k, RULES.z + 1.75, RULES.x + k * 0.4, RULES.z)); // the board stands where newcomers queue, facing them
+const GUARD_DESK = spot('guard-desk', 6.8, 81.5, 6.8, 80.2), GUARD_GATE = spot('guard-gate', 4.1, 80.4, -0.5, 81.2);
 {
-  const g = new THREE.Group(); g.position.set(0, 0, 28); scene.add(g);
-  [-3.1, 3.1].forEach(x => { addBox(g, 1.1, 1.5, 1.1, 0x8794ab, x, 0.75, 0, { tex: 'stone', uv: 3 }); addBox(g, 0.7, 4.2, 0.7, 0x8a5426, x, 3.5, 0, { tex: 'wood' }); addBox(g, 1.24, 0.14, 1.24, 0xf3f7fd, x, 1.56, 0); solidBox(x, 28, 1.15, 1.15, 'gate'); });
+  const g = new THREE.Group(); g.position.set(0, 0, 78); scene.add(g);
+  [-3.1, 3.1].forEach(x => { addBox(g, 1.1, 1.5, 1.1, 0x8794ab, x, 0.75, 0, { tex: 'stone', uv: 3 }); addBox(g, 0.7, 4.2, 0.7, 0x8a5426, x, 3.5, 0, { tex: 'wood' }); addBox(g, 1.24, 0.14, 1.24, 0xf3f7fd, x, 1.56, 0); solidBox(x, 78, 1.15, 1.15, 'gate'); });
   addBox(g, 7.8, 0.6, 1, 0x8a5426, 0, 5.6, 0, { tex: 'wood' }); addBox(g, 8.4, 0.3, 1.5, 0xf3f7fd, 0, 6.05, 0);
   addSign(g, 'LÀNG GIÁNG SINH · TANPPHAT', 5.2, 0.62, 0, 5.6, 0.52, { glow: '#ff9d2e' }); addSign(g, 'TẠM BIỆT, HẸN GẶP LẠI', 5.2, 0.62, 0, 5.6, -0.52, { ry: Math.PI });
   for (let i = -5; i <= 5; i++) { const hex = [0xff5a4f, 0xffc94d, 0x4fc3ff, 0x6fe08a][(i + 8) % 4]; addBall(g, 0.11, hex, i * 0.52, 5.12 - Math.cos(i * 0.62) * 0.09, 0.45, { emissive: hex, emissiveIntensity: 1.6, seg: 8, cast: false }); }
   const pv = new THREE.Group(); pv.userData.dyn = true; pv.position.set(2.5, 1.2, 0.85); for (let i = 0; i < 6; i++) addBox(pv, 0.82, 0.13, 0.1, i % 2 ? 0xf3f7fd : 0xd92d2d, -0.4 - i * 0.82, 0, 0); g.add(pv); barrier = { o: pv, k: 0 };
-  addBox(g, 0.4, 1.3, 0.4, 0xe2a52b, 2.5, 0.65, 0.85); solidBox(2.55, 28.85, 0.5, 0.5, 'barrier-post'); clickable(g, ZONES.checkin); lightSpot(0, 4.6, 29.5, 0xffc98a, 1.6, 18);
-  [-1, 1].forEach(s => { for (let i = 0; i < 4; i++) addCyl(scene, 0.09, 0.09, 0.42, 10, i % 2 ? 0xf3f7fd : 0xd92d2d, s * 2.2, 0.3 + i * 0.42, 34.6); const t = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.09, 8, 14, Math.PI), mat(0xd92d2d)); t.position.set(s * 2.2 - s * 0.26, 1.74, 34.6); scene.add(t); solidCircle(s * 2.2, 34.6, 0.22, 'candycane'); });
+  addBox(g, 0.4, 1.3, 0.4, 0xe2a52b, 2.5, 0.65, 0.85); solidBox(2.55, 78.85, 0.5, 0.5, 'barrier-post'); clickable(g, ZONES.checkin); lightSpot(0, 4.6, 79.5, 0xffc98a, 1.6, 18);
+  [-1, 1].forEach(s => { for (let i = 0; i < 4; i++) addCyl(scene, 0.09, 0.09, 0.42, 10, i % 2 ? 0xf3f7fd : 0xd92d2d, s * 2.2, 0.3 + i * 0.42, 84.6); const t = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.09, 8, 14, Math.PI), mat(0xd92d2d)); t.position.set(s * 2.2 - s * 0.26, 1.74, 84.6); scene.add(t); solidCircle(s * 2.2, 84.6, 0.22, 'candycane'); });
 
   // Reception kiosk: the clerk stands inside, guests queue on the entrance side
-  const c = new THREE.Group(); c.position.set(-6.8, 0, 28); scene.add(c);
-  addBox(c, 4.8, 0.14, 3.6, 0x9aa7bc, 0, 0.07, 0, { cast: false }); addPlatform(-6.8, 28, 4.8, 3.6, 0.14);
+  const c = new THREE.Group(); c.position.set(-6.8, 0, 78); scene.add(c);
+  addBox(c, 4.8, 0.14, 3.6, 0x9aa7bc, 0, 0.07, 0, { cast: false }); addPlatform(-6.8, 78, 4.8, 3.6, 0.14);
   addBox(c, 4.4, 1.1, 0.7, 0x27509b, 0, 0.62, 1.2, { tex: 'wood' }); addBox(c, 4.7, 0.1, 0.95, 0xe9dcc4, 0, 1.2, 1.2);
   [-1, 1].forEach(s => { addBox(c, 0.16, 1.15, 2.9, 0x27509b, s * 2.2, 0.6, -0.1, { tex: 'wood' }); [-1.55, 1.55].forEach(z => addBox(c, 0.16, 3.3, 0.16, 0xe9dcc4, s * 2.2, 1.65, z)); });
   addBox(c, 4.4, 2.2, 0.45, 0x35466b, 0, 1.2, -1.45); for (let i = 0; i < 12; i++) addBox(c, 0.6, 0.5, 0.04, i % 5 === 2 ? 0xffd98a : 0x506796, -1.65 + (i % 6) * 0.66, 0.9 + Math.floor(i / 6) * 0.75, -1.2);
   addBox(c, 0.8, 0.52, 0.06, 0x18223c, -1.05, 1.62, 1.1); addBox(c, 0.7, 0.42, 0.02, 0x7fd0ff, -1.05, 1.62, 1.06, { emissive: 0x3fa9f5, emissiveIntensity: 1 }); addBox(c, 0.42, 0.08, 0.3, 0xfaf3e2, 0.9, 1.3, 1.25);
   addCyl(c, 0.1, 0.14, 0.12, 12, 0xe8c25a, 1.6, 1.31, 1.3, { metalness: 0.8, roughness: 0.3 });
   addSign(c, 'QUẦY NHẬN PHÒNG', 3.6, 0.5, 0, 3.05, 1.68, { bg: '#1d3f80', fg: '#ffffff', border: '#9cc7ff' });
-  const cr = new THREE.Group(); cr.userData.dyn = true; c.add(cr); addBox(cr, 5.2, 0.22, 4, 0x2f6fb8, 0, 3.42, 0); addBox(cr, 5, 0.22, 3.8, 0xf3f7fd, 0, 3.62, 0); ROOFS.push({ g: cr, x0: -9.2, x1: -4.4, z0: 26.2, z1: 29.8, k: 1 });
-  clickable(c, ZONES.checkin); solidBox(-6.8, 29.2, 4.7, 0.95, 'reception'); solidBox(-9, 27.95, 0.3, 3.3, 'reception'); solidBox(-4.6, 27.95, 0.3, 3.3, 'reception'); solidBox(-6.8, 26.5, 4.7, 0.6, 'reception');
-  lightSpot(-6.8, 2.8, 28.6, 0xffe0b0, 1.4, 10);
+  const cr = new THREE.Group(); cr.userData.dyn = true; c.add(cr); addBox(cr, 5.2, 0.22, 4, 0x2f6fb8, 0, 3.42, 0); addBox(cr, 5, 0.22, 3.8, 0xf3f7fd, 0, 3.62, 0); ROOFS.push({ g: cr, x0: -9.2, x1: -4.4, z0: 76.2, z1: 79.8, k: 1 });
+  clickable(c, ZONES.checkin); solidBox(-6.8, 79.2, 4.7, 0.95, 'reception'); solidBox(-9, 77.95, 0.3, 3.3, 'reception'); solidBox(-4.6, 77.95, 0.3, 3.3, 'reception'); solidBox(-6.8, 76.5, 4.7, 0.6, 'reception');
+  lightSpot(-6.8, 2.8, 78.6, 0xffe0b0, 1.4, 10);
 
   // AutoMod post + night log desk
-  const a = new THREE.Group(); a.position.set(6.8, 0, 28); scene.add(a);
+  const a = new THREE.Group(); a.position.set(6.8, 0, 78); scene.add(a);
   addBox(a, 3.8, 3, 3.2, 0x2a3654, 0, 1.5, 0, { tex: 'wood' }); addBox(a, 2.7, 1.2, 0.06, 0x9fd8ff, 0, 1.95, 1.6, { emissive: 0x2f7fb8, emissiveIntensity: 0.5, roughness: 0.2 }); addBox(a, 0.08, 1.2, 0.1, 0xe9dcc4, 0, 1.95, 1.62);
   addBox(a, 4.2, 0.24, 3.6, 0x3d4d72, 0, 3.12, 0); addBox(a, 4, 0.22, 3.4, 0xf3f7fd, 0, 3.34, 0); addSign(a, 'AUTOMOD', 2, 0.4, 0, 2.82, 1.63, { bg: '#10203c', fg: '#8fd6ff' });
   const bc = addCyl(a, 0.2, 0.24, 0.36, 14, 0x3fa9f5, 0, 3.62, 0, { emissive: 0x3fa9f5, emissiveIntensity: 2 }); bc.material = bc.material.clone(); bc.userData.dyn = true; animated.push({ type: 'beacon', o: bc }); addHalo(a, 0, 3.64, 0, 2.2, blueGlow, 0.6);
   addBox(a, 1.7, 0.09, 0.85, 0xa4672f, 0, 0.98, 2.2, { tex: 'wood' }); [-0.75, 0.75].forEach(k => addBox(a, 0.1, 0.94, 0.7, 0x6b3f1c, k, 0.47, 2.2)); addBox(a, 0.62, 0.06, 0.44, 0xfaf3e2, 0, 1.06, 2.25); addBox(a, 0.03, 0.07, 0.44, 0x7a1f1f, 0, 1.07, 2.25);
-  clickable(a, ZONES.checkin); solidBox(6.8, 28, 4, 3.4, 'automod'); solidBox(6.8, 30.2, 1.75, 0.9, 'log-desk');
+  clickable(a, ZONES.checkin); solidBox(6.8, 78, 4, 3.4, 'automod'); solidBox(6.8, 80.2, 1.75, 0.9, 'log-desk');
 
-  const b = new THREE.Group(); b.position.set(-5.8, 0, 21.5); scene.add(b);
+  const b = new THREE.Group(); b.position.set(RULES.x, 0, RULES.z); scene.add(b);
   [-1.75, 1.75].forEach(x => addBox(b, 0.18, 3, 0.18, 0x8a5426, x, 1.5, 0, { tex: 'wood' })); addBox(b, 3.7, 1.9, 0.14, 0x8a5426, 0, 2.05, 0, { tex: 'wood' }); addBox(b, 4.2, 0.2, 0.8, 0x6b3f1c, 0, 3.12, 0); addBox(b, 4, 0.14, 0.7, 0xf3f7fd, 0, 3.28, 0);
-  addSign(b, ['NỘI QUY MÙA ĐÔNG', '', ''], 3.3, 1.55, 0, 2.05, 0.085, { bg: '#f6ead0', fg: '#7a1f1f', border: '#b98b4e', scale: 0.56, scribble: 5 }); clickable(b, ZONES.checkin); solidBox(-5.8, 21.5, 3.9, 0.6, 'rules-board'); lightSpot(-5.8, 3, 23, 0xffd9a0, 0.9, 8);
+  addSign(b, ['NỘI QUY MÙA ĐÔNG', '', ''], 3.3, 1.55, 0, 2.05, 0.085, { bg: '#f6ead0', fg: '#7a1f1f', border: '#b98b4e', scale: 0.56, scribble: 5 }); clickable(b, ZONES.checkin); solidBox(RULES.x, RULES.z, 3.9, 0.6, 'rules-board'); lightSpot(RULES.x, 3, RULES.z + 1.6, 0xffd9a0, 1.1, 8);
 
   [[-9.6, -21.4], [9.1, 21.4]].forEach(([x0, x1]) => { // fence, so the gate is the way in
-    const n = Math.round(Math.abs(x1 - x0) / 1.7), st = (x1 - x0) / n; for (let i = 0; i <= n; i++) { addBox(scene, 0.18, 1.2, 0.18, 0x7a4a24, x0 + st * i, 0.6, 28); addBox(scene, 0.26, 0.09, 0.26, 0xf3f7fd, x0 + st * i, 1.24, 28); }
-    [0.45, 0.92].forEach(y => addBox(scene, Math.abs(x1 - x0), 0.12, 0.09, 0x8f5a2e, (x0 + x1) / 2, y, 28)); solidBox((x0 + x1) / 2, 28, Math.abs(x1 - x0) + 0.2, 0.3, 'fence');
+    const n = Math.round(Math.abs(x1 - x0) / 1.7), st = (x1 - x0) / n; for (let i = 0; i <= n; i++) { addBox(scene, 0.18, 1.2, 0.18, 0x7a4a24, x0 + st * i, 0.6, 78); addBox(scene, 0.26, 0.09, 0.26, 0xf3f7fd, x0 + st * i, 1.24, 78); }
+    [0.45, 0.92].forEach(y => addBox(scene, Math.abs(x1 - x0), 0.12, 0.09, 0x8f5a2e, (x0 + x1) / 2, y, 78)); solidBox((x0 + x1) / 2, 78, Math.abs(x1 - x0) + 0.2, 0.3, 'fence');
   });
 }
-const GUEST_EXIT = spot('village-entrance', 0, 50, 0, 70);
+const GUEST_EXIT = spot('village-entrance', 0, 92, 0, 104);
 
 // --- 3. CAFÉ ---
 const CAFE = { x: -37.5, z: 9 }, TABLES = [], CAFE_SEATS = [];
@@ -116,7 +116,7 @@ const BIN = spot('bin', -26.8, 15.35, -26.8, 16.7), BINS = [BIN], MAILBOX = spot
 const GLASS_SPOTS = [spot('glass', -29.9, 11.3, -31, 11.3), spot('glass', -29.9, 6.7, -31, 6.7)];
 const SWEEP_CAFE = [spot('sweep', -29.2, 9, -27, 9), spot('sweep', -26.6, 9, -26.6, 7), spot('sweep', -26.6, 7.4, -28, 7), spot('sweep', -26.6, 10.8, -28, 11), spot('sweep', -35.2, 7.6, -36, 7), spot('sweep', -33, 11, -34, 11)];
 {
-  const b = HOUSES.cafe = buildHouse({ cx: CAFE.x, cz: CAFE.z, w: 12.6, sign: 5.4, h: 5, d: 13.4, back: 3, wall: 0xb3652b, doorW: 3, doorH: 3.15, roof: 0x7a2f22, f: 'E' }), g = b.g;
+  const b = HOUSES.cafe = buildHouse({ cx: CAFE.x, cz: CAFE.z, w: 12.6, sign: 5.4, h: 5, d: 13.4, back: 3, wall: 0xa8482f, floor: 0xd2a873, skin: 'brick', quoin: 0xf0dfc0, inside: 0xf3e0be, trim: 0xf6ead0, doorW: 3, doorH: 3.15, roof: 0x5a2a20, roofs: 'parapet', cap: 0xf0dfc0, f: 'E', door: 0x2f6b50, winK: 'shop', winW: 3.4, winH: 2.1, sill: 0.8, awning: 0xc62f2f, bulbs: 'line', lamps: [[-3.6, 4.2], [3.6, 4.2], [0, -4.4]], shadeHex: 0xc62f2f }), g = b.g;
   addBox(g, 8.4, 1.1, 1.2, 0x6e3d1b, 0, 0.72, -3.4, { tex: 'wood' }); addBox(g, 8.7, 0.1, 1.4, 0xe0b071, 0, 1.3, -3.4, { tex: 'wood' }); b.solid(0, -3.4, 8.6, 1.4, 'counter');
   addBox(g, 9.0, 1.0, 0.55, 0x5a3117, -0.95, 0.67, -6.1, { tex: 'wood' }); addBox(g, 9.0, 0.08, 0.6, 0xe0b071, -0.95, 1.2, -6.1); b.solid(-0.95, -6.1, 9.2, 0.6, 'back-bar');
   [-2.4, 2.6].forEach(x => { addBox(g, 1.15, 0.8, 0.5, 0xc3ccd9, x, 1.65, -6.1, { metalness: 0.7, roughness: 0.3 }); addBox(g, 0.9, 0.12, 0.2, 0x39404e, x, 1.45, -5.8); addBall(g, 0.05, 0xff5a4f, x + 0.4, 1.9, -5.84, { emissive: 0xff3a2f, emissiveIntensity: 2, seg: 8 }); });
@@ -150,7 +150,7 @@ const SWEEP_CAFE = [spot('sweep', -29.2, 9, -27, 9), spot('sweep', -26.6, 9, -26
 const CRATE_SPOTS = [spot('crates', -26.9, -16.8, -28.2, -16.8), spot('crates', -26.9, -18.5, -28.2, -18.5)], DECKS = [spot('deck', -25.1, -18.95, -25.1, -20.4), spot('deck', -22.9, -18.95, -22.9, -20.4)];
 const ARCADE_SPOTS = [-16.1, -14.5, -12.9].map(x => spot('arcade', x, -17.1, x, -19));
 {
-  const b = HOUSES.vinyl = buildHouse({ cx: -24, cz: -18.4, w: 10, sign: 4.4, h: 4.3, d: 7, back: 3.2, wall: 0x4b4592, doorW: 2.6, doorH: 3.1, roof: 0x2f2b66, f: 'S', lamp: 0xc9a6ff }), g = b.g;
+  const b = HOUSES.vinyl = buildHouse({ cx: -24, cz: -18.4, w: 10, sign: 4.4, h: 4.3, d: 7, back: 3.2, wall: 0x4b4592, floor: 0x5c4a7c, skin: 'board', trim: 0xd8c8ff, inside: 0x5a529e, doorW: 2.6, doorH: 3.1, roof: 0x3a3478, roofs: 'gambrel', f: 'S', winK: 'round', sill: 1.15, winH: 1.5, barge: 0xd8c8ff, eave: 0.16, lamp: 0xc9a6ff, lamps: [[0, -1.3], [2.9, 1.2]], shadeHex: 0x1c1440, bulbHex: [0xff5ad0, 0x5ab4ff, 0xb46bff], wreath: 0x4a2a8a }), g = b.g;
   addSign(g, '💿 GÁC ĐĨA THAN', 4.4, 0.72, 0, 3.72, 3.56, { bg: '#1c1440', fg: '#e6d4ff', glow: '#a855f7' });
   addBox(g, 5, 1.0, 1, 0x3a2a63, 0, 0.67, -1.9, { tex: 'wood' }); addBox(g, 5.2, 0.1, 1.15, 0xd8b98a, 0, 1.2, -1.9, { tex: 'wood' }); b.solid(0, -1.9, 5.2, 1.15, 'deck-bar');
   [-1.1, 1.1].forEach(x => { addBox(g, 1.05, 0.1, 0.85, 0x22283a, x, 1.3, -1.9); const d = addCyl(g, 0.36, 0.36, 0.05, 28, 0x0a0c12, x, 1.38, -1.9, { roughness: 0.25 }); d.userData.dyn = true; addCyl(d, 0.12, 0.12, 0.02, 16, x < 0 ? 0xd92d2d : 0xe2a52b, 0, 0.035, 0); addBox(d, 0.04, 0.012, 0.3, 0x4a5168, 0.2, 0.03, 0); animated.push({ type: 'spin', o: d, speed: 2.4 }); addBox(g, 0.05, 0.05, 0.6, 0xc3ccd9, x + 0.46, 1.4, -1.9, { ry: 0.35 }); });
@@ -173,10 +173,10 @@ const ARCADE_SPOTS = [-16.1, -14.5, -12.9].map(x => spot('arcade', x, -17.1, x, 
 // --- 5. LIBRARY ---
 const LIB = { x: -54, z: -12 }, STUDY_SEATS = [], SHELF_SPOTS = [];
 {
-  const b = HOUSES.library = buildHouse({ cx: LIB.x, cz: LIB.z, w: 10.6, sign: 4.6, h: 4.9, d: 9.6, back: 3.4, wall: 0x2b7a72, doorW: 2.8, doorH: 3.15, roof: 0x1c4f4a, f: 'E' }), g = b.g, L = b.at;
+  const b = HOUSES.library = buildHouse({ cx: LIB.x, cz: LIB.z, w: 10.6, sign: 4.6, h: 4.9, d: 9.6, back: 3.4, wall: 0xe6dcc4, floor: 0x8a5a38, skin: 'stone', trim: 0xfaf4e4, quoin: 0xd2c4a2, inside: 0xdfe6d6, doorW: 2.8, doorH: 3.15, roof: 0x2b7a72, roofs: 'hip', cupola: true, eave: 0.5, f: 'E', door: 0x1c4f4a, winK: 'arch', winW: 1.35, winH: 2.6, sill: 0.95, bulbs: 0, lamps: [[-2.6, 0.5], [2.6, 0.5]], shadeHex: 0x2f9a5c }), g = b.g, L = b.at;
   [-2.1, 2.1].forEach(x => { addCyl(g, 0.22, 0.25, 4.3, 16, 0xf1e6cf, x, 2.2, 5.35); addBox(g, 0.62, 0.18, 0.62, 0xf1e6cf, x, 0.1, 5.35); addBox(g, 0.6, 0.18, 0.6, 0xf1e6cf, x, 4.35, 5.35); const p = L(x, 5.35); solidCircle(p.x, p.z, 0.32, 'column'); });
   addBox(g, 5.4, 0.4, 1.4, 0x1c4f4a, 0, 4.62, 5.3); addBox(g, 5.2, 0.14, 1.2, 0xf3f7fd, 0, 4.88, 5.3); addSign(g, '📚 THƯ VIỆN · LIBRARY', 4.6, 0.42, 0, 4.62, 6.02, { bg: '#123d39', fg: '#ffe6b0' });
-  addCyl(g, 0.04, 0.05, 2.6, 8, 0xc3ccd9, -4.5, 5.9, 4.3); [0x15171c, 0xc92a2a, 0xf2c230].forEach((c, i) => addBox(g, 1.1, 0.23, 0.04, c, -3.92, 6.95 - i * 0.23, 4.3));
+  addCyl(g, 0.05, 0.07, 6.2, 8, 0xc3ccd9, -4.7, 3.1, 6.3); addBall(g, 0.09, 0xe8c25a, -4.7, 6.24, 6.3, { seg: 8 }); addCyl(g, 0.24, 0.3, 0.3, 10, 0x9aa7bc, -4.7, 0.15, 6.3); [0x15171c, 0xc92a2a, 0xf2c230].forEach((c, i) => addBox(g, 1.3, 0.27, 0.04, c, -4.0, 6.0 - i * 0.27, 6.3)); { const p = L(-4.7, 6.3); solidCircle(p.x, p.z, 0.3, 'flagpole'); }
   const rB = fixedRandom(61); for (let k = 0; k < 3; k++) { const x = -3.45 + k * 2.3; addBox(g, 2.2, 3.5, 0.12, 0x5a3117, x, 1.9, -4.3); [-1.08, 1.08].forEach(s => addBox(g, 0.08, 3.5, 0.6, 0x6e3d1b, x + s, 1.9, -4.05)); for (let r = 0; r < 5; r++) { addBox(g, 2.2, 0.07, 0.6, 0x8a5426, x, 0.3 + r * 0.8, -4.05); if (r < 4) { let u = -0.98; while (u < 0.9) { const w = 0.07 + rB() * 0.09, h = 0.42 + rB() * 0.2; addBox(g, w, h, 0.36, [0xb33a3a, 0x2f5fa8, 0xd29a2e, 0x2f7a4c, 0x6b4a8f, 0xe8dcc0][Math.floor(rB() * 6)], x + u + w / 2, 0.34 + r * 0.8 + h / 2, -4.02, { cast: false }); u += w + 0.012 + (rB() < 0.08 ? 0.2 : 0); } } } }
   b.solid(-1.15, -4.05, 7.0, 0.75, 'shelf'); [-3.4, -1.1, 1.2].forEach(x => { const p = L(x, -2.95), q = L(x, -4.4); SHELF_SPOTS.push(spot('shelf', p.x, p.z, q.x, q.z)); });
   [-2.6, 2.6].forEach(x => { // two reading tables, chairs face each other, clear aisle down the middle
@@ -193,8 +193,8 @@ const SLED = { spot: spot('sled', -0.65, -35.6, 0.9, -35.6), pick: spot('sled', 
 const BOARD_SPOTS = [spot('board', 3.9, -33.7, 4.2, -35.2), spot('board', 5.5, -33.7, 5.2, -35.2)];
 let sawBlade, sawPlank;
 {
-  const b = HOUSES.workshop = buildHouse({ cx: -3, cz: -42, w: 10.6, sign: 4.8, h: 5, d: 8.2, back: 3.6, wall: 0x9aa5b8, tex: 'stone', doorW: 2.8, doorH: 3.15, roof: 0x23614a, f: 'S', door: 0x2f6b50 }), g = b.g;
-  addSign(g, '🐢 XƯỞNG RÙA NOEL', 4.8, 0.7, 0, 4.25, 4.16, { bg: '#12382a', fg: '#d6ffe4', glow: '#22c55e' }); addBox(b.roof, 1.1, 2.2, 1.1, 0xa65a45, 3.6, 6.1, -2.2, { tex: 'stone' }); addBox(b.roof, 1.3, 0.2, 1.3, 0xf3f7fd, 3.6, 7.25, -2.2);
+  const b = HOUSES.workshop = buildHouse({ cx: -3, cz: -42, w: 10.6, sign: 4.8, h: 5, d: 8.2, back: 3.6, wall: 0x9a6236, floor: 0xc9a06a, skin: 'log', trim: 0xf0dfc0, gableHex: 0xc08a4e, gableSkin: 'board', doorW: 2.8, doorH: 3.15, roof: 0x23614a, roofs: 'front', f: 'S', door: 0x2f6b50, plankDoor: true, winK: 'grid', winW: 1.9, winH: 1.7, box: 0x2f6b50, barge: 0xc62f2f, lamps: [[-1, -1.9], [3.6, 1]], shadeHex: 0x3a4663 }), g = b.g;
+  addSign(g, '🐢 XƯỞNG RÙA NOEL', 4.8, 0.7, 0, 4.25, 4.42, { bg: '#12382a', fg: '#d6ffe4', glow: '#22c55e' }); addBox(b.roof, 1.1, 2.2, 1.1, 0xa65a45, 3.6, 6.1, -2.2, { tex: 'stone' }); addBox(b.roof, 1.3, 0.2, 1.3, 0xf3f7fd, 3.6, 7.25, -2.2);
   const puffs = []; for (let i = 0; i < 5; i++) { const p = addHalo(b.roof, 3.6, 7.5, -2.2, 1.6, dotTex, 0.2); p.material.blending = THREE.NormalBlending; puffs.push({ p, ph: i * 0.66, x: 3.6, z: -2.2 }); } animated.push({ type: 'steam', puffs, y: 7.4 });
   addBox(g, 5, 0.95, 1.2, 0x5b677f, 0, 0.62, -1.9, { tex: 'wood' }); addBox(g, 5.2, 0.12, 1.35, 0xc08a4e, 0, 1.16, -1.9, { tex: 'wood' }); b.solid(0, -1.9, 5.2, 1.35, 'bench');
   sawBlade = new THREE.Group(); sawBlade.userData.dyn = true; sawBlade.position.set(-1.3, 1.24, -2.1); addCyl(sawBlade, 0.42, 0.42, 0.04, 24, 0xc3ccd9, 0, 0, 0, { rz: Math.PI / 2, metalness: 0.8, roughness: 0.25 }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; addBox(sawBlade, 0.04, 0.09, 0.09, 0xaab4c4, 0, Math.sin(a) * 0.43, Math.cos(a) * 0.43, { rx: a }); } g.add(sawBlade); sawPlank = new THREE.Group(); sawPlank.userData.dyn = true; sawPlank.visible = false; sawPlank.position.set(-1.3, 1.31, -2.1); g.add(sawPlank); addBox(sawPlank, 0.36, 0.07, 1.25, 0xe0b071, -0.22, 0, 0, { tex: 'wood' }); addBox(sawPlank, 0.3, 0.07, 1.25, 0xe0b071, 0.19, 0, 0, { tex: 'wood' });
@@ -279,6 +279,6 @@ let SKATE_SEATS;
 // --- Snowman corner + outer forest ---
 const SNOWMAN = { x: -12.6, z: 19.4 }, SNOW_SPOTS = [spot('snowman', -11.0, 19.9, SNOWMAN.x, SNOWMAN.z), spot('snowman', -13.1, 21.0, SNOWMAN.x, SNOWMAN.z)];
 {
-  const g = new THREE.Group(); g.position.set(SNOWMAN.x, 0, SNOWMAN.z); g.rotation.y = 0.7; scene.add(g); addBall(g, 0.85, 0xf5f9ff, 0, 0.7, 0, { seg: 22 }); addBall(g, 0.62, 0xf5f9ff, 0, 1.75, 0, { seg: 20 }); addBall(g, 0.44, 0xf5f9ff, 0, 2.56, 0, { seg: 18 }); addCyl(g, 0.02, 0.07, 0.42, 8, 0xff8a2a, 0, 2.55, 0.58, { rx: Math.PI / 2 }); [-0.15, 0.15].forEach(x => addBall(g, 0.05, 0x151a26, x, 2.68, 0.39, { seg: 8 })); [1.5, 1.75, 2.0].forEach(y => addBall(g, 0.05, 0x151a26, 0, y, 0.6, { seg: 8 }));
-  addCyl(g, 0.5, 0.5, 0.05, 20, 0x1c2438, 0, 2.93, 0); addCyl(g, 0.32, 0.34, 0.5, 20, 0x1c2438, 0, 3.18, 0); addCyl(g, 0.35, 0.35, 0.1, 20, 0xc62f2f, 0, 3.0, 0); addCyl(g, 0.42, 0.46, 0.16, 18, 0xc62f2f, 0, 2.2, 0); [-1, 1].forEach(s => addCyl(g, 0.03, 0.045, 1.2, 6, 0x5b3b25, s * 0.95, 1.95, 0, { rz: -s * 1.0 })); solidCircle(SNOWMAN.x, SNOWMAN.z, 0.9, 'snowman'); clickable(g, { name: 'Người tuyết', desc: 'Ai rảnh thì ghé đắp thêm cho đẹp.', channels: [] });
+  const g = new THREE.Group(); SNOWMAN.g = g; g.userData.dyn = true; g.position.set(SNOWMAN.x, 0, SNOWMAN.z); g.rotation.y = 0.7; scene.add(g); addBall(g, 0.85, 0xf5f9ff, 0, 0.7, 0, { seg: 22 }); addBall(g, 0.62, 0xf5f9ff, 0, 1.75, 0, { seg: 20 }); addBall(g, 0.44, 0xf5f9ff, 0, 2.56, 0, { seg: 18 }); addCyl(g, 0.02, 0.07, 0.42, 8, 0xff8a2a, 0, 2.55, 0.58, { rx: Math.PI / 2 }); [-0.15, 0.15].forEach(x => addBall(g, 0.05, 0x151a26, x, 2.68, 0.39, { seg: 8 })); [1.5, 1.75, 2.0].forEach(y => addBall(g, 0.05, 0x151a26, 0, y, 0.6, { seg: 8 }));
+  { const H = SNOWMAN.hat = new THREE.Group(); H.position.set(0.03, 0, -0.03); H.rotation.z = -0.06; H.visible = false; g.add(H); addCyl(H, 0.5, 0.5, 0.05, 20, 0x1b1d29, 0, 2.93, 0); addCyl(H, 0.32, 0.34, 0.5, 20, 0x1b1d29, 0, 3.18, 0); addCyl(H, 0.35, 0.35, 0.1, 20, 0xc62f2f, 0, 3.0, 0); } // see 17f-eggs.js addCyl(g, 0.42, 0.46, 0.16, 18, 0xc62f2f, 0, 2.2, 0); [-1, 1].forEach(s => addCyl(g, 0.03, 0.045, 1.2, 6, 0x5b3b25, s * 0.95, 1.95, 0, { rz: -s * 1.0 })); solidCircle(SNOWMAN.x, SNOWMAN.z, 0.9, 'snowman'); clickable(g, { name: 'Người tuyết', desc: 'Ai rảnh thì ghé đắp thêm cho đẹp. Đầu trọc lóc, trời gió chắc lạnh lắm. Phải chi có cái mũ…', channels: [] });
 }

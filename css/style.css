@@ -116,6 +116,7 @@ button { font-family: inherit; }
 @keyframes hot { to { transform: scale(1.09); } }
 #flash { position: fixed; inset: 0; z-index: 14; background: #fff; opacity: 0; pointer-events: none; }
 #flash.go { animation: flash .5s ease-out; }
+#veil { position: fixed; inset: 0; z-index: 13; display: grid; place-items: center; padding: 0 12vw; text-align: center; font-size: 19px; line-height: 1.7; color: #dfe9ff; background: #05070d; opacity: 0; pointer-events: none; transition: opacity .9s, background-color 1.1s, color 1.1s; } #veil.on { opacity: 1; } #veil.ice { background: #c6e8fb; color: #14344c; }
 @keyframes flash { 0% { opacity: 0.75; } 100% { opacity: 0; } }
 
 #inspector { position: fixed; left: 12px; bottom: 72px; z-index: 11; width: 310px; max-width: calc(100vw - 24px); padding: 12px 14px; display: none; background: rgba(10,15,30,0.94); }
@@ -199,6 +200,6 @@ body:not(.flying) .zone-bar { display: none; }
 #maker .insp-title { font-size: 15px; } #maker .field { display: block; font-size: 11.5px; color: #a8b5c9; font-weight: 600; margin: 10px 0 5px; }
 #maker input { width: 100%; background: rgba(30, 41, 66, 0.9); border: 1px solid rgba(255,255,255,0.2); border-radius: 9px; color: #fff; font: 600 14px 'Inter', sans-serif; padding: 9px 11px; user-select: text; -webkit-user-select: text; } #maker input::placeholder { color: #8593ab; }
 #maker .row { display: flex; gap: 8px; margin-top: 15px; } #maker .row .btn { padding: 10px 12px; font-size: 13px; } #me-done { flex: 1; justify-content: center; }
-.swatch { display: flex; gap: 6px; margin-bottom: 6px; } .swatch button { flex: 1; min-width: 0; height: 30px; border-radius: 9px; border: 2px solid transparent; cursor: pointer; font: 600 12px 'Inter', sans-serif; color: #e2e8f0; } .swatch.pick button { background: rgba(51, 65, 95, 0.6); } #me-hat button, #me-face button { font-size: 16px; } .swatch button.on { border-color: #fff; box-shadow: 0 0 0 2px #fbbf24; }
+.swatch { display: flex; gap: 6px; margin-bottom: 6px; } .swatch.many { flex-wrap: wrap; } .swatch.many button { flex: 1 0 38px; } .swatch.many.wide button { flex: 1 0 58px; } .swatch button:disabled { opacity: 0.45; cursor: help; } .swatch button { flex: 1; min-width: 0; height: 30px; border-radius: 9px; border: 2px solid transparent; cursor: pointer; font: 600 12px 'Inter', sans-serif; color: #e2e8f0; } .swatch.pick button { background: rgba(51, 65, 95, 0.6); } #me-hat button, #me-face button { font-size: 16px; } .swatch button.on { border-color: #fff; box-shadow: 0 0 0 2px #fbbf24; }
 .making .hud-left, .making .hud-right, .making .zone-bar, .making #prompt, .making #labels-layer, .making #stick, .making #inspector { display: none !important; }
 @media (max-width: 720px) { #maker { right: 50%; top: auto; bottom: 10px; transform: translateX(50%); width: calc(100vw - 20px); max-height: 56vh; padding: 12px; } #maker .field { margin: 6px 0 3px; } #maker input { font-size: 16px; } }

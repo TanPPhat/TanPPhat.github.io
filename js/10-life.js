@@ -18,7 +18,7 @@ function makeActor(c) {
 function say(n, text, sec = 3) { if (!text || n.isFriend) return; n.speech = text; n.speechT = sec; if (net.host && !n.isPlayer) net.voiced.push([n.id, text, sec]); }
 function book(n, list) { const f = list.filter(s => !s.by); if (!f.length) return null; const s = pick(f); s.by = n; n.booked.push(s); return s; }
 function unbook(n, s) { if (s && s.by === n) s.by = null; drop(n.booked, s); }
-function freeAll(n) { if (n.shift) { n.shift.by = null; n.shift = null; } ITEMS.forEach(q => { if (q.by === n) q.by = null; }); n.booked.forEach(s => { if (s.by === n) s.by = null; }); n.booked.length = 0; drop(cafe.line, n); drop(desk.line, n); if (seek.by === n) { seek.by = null; seek.on = false; } if (n.meal) { n.meal.visible = false; n.meal = null; } cafe.orders.forEach(o => { if (o.who === n && o.state !== 'done') o.state = 'void'; }); STALLS.forEach(q => { if (q.order && q.order.who === n) q.order = null; }); if (net.order && net.order.who === n) endOrder(net.order, 'void'); if (desk.job && desk.job.who === n) desk.job.state = 'done'; }
+function freeAll(n) { for (const k in SHOPS) if (SHOPS[k].wait && SHOPS[k].wait.who === n) SHOPS[k].wait = null; if (n.shift) { n.shift.by = null; n.shift = null; } ITEMS.forEach(q => { if (q.by === n) q.by = null; }); n.booked.forEach(s => { if (s.by === n) s.by = null; }); n.booked.length = 0; drop(cafe.line, n); drop(desk.line, n); if (seek.by === n) { seek.by = null; seek.on = false; } if (n.meal) { n.meal.visible = false; n.meal = null; } cafe.orders.forEach(o => { if (o.who === n && o.state !== 'done') o.state = 'void'; }); STALLS.forEach(q => { if (q.order && q.order.who === n) q.order = null; }); if (net.order && net.order.who === n) endOrder(net.order, 'void'); if (desk.job && desk.job.who === n) desk.job.state = 'done'; }
 
 // ---- building blocks
 function* hold(n, sec, pose = 'idle', o = {}) {
@@ -53,17 +53,20 @@ function* linger(n, sec, pose, lines, mates, stop) {
 // ---- things villagers do. txt fits "Mình đang ..." in conversation
 const CAFE_DOOR = spot('cafe-door', -29.6, 9, -31, 9);
 const MAIL_STOPS = [
-  ['Quầy Nhận Phòng', spot('mail-stop', -8.7, 30.4, -8.7, 29)], ['Library', spot('mail-stop', -47.7, -12.6, -49.5, -12.6)], ['Xưởng Rùa', spot('mail-stop', -3.6, -36.7, -3.6, -38)],
-  ['Đền Nến Cổ', spot('mail-stop', -54, -41.4, -54, -44)], ['Gác Đĩa Than', spot('mail-stop', -24.5, -13.7, -24.5, -16)], ['Nhà Trọ AFK', spot('mail-stop', -41.6, 46.6, -44, 46.6)], ['Nhà Ông Bà', spot('mail-stop', -5.0, 43.0, -7, 43)], ['Nhà Ăn', spot('mail-stop', 12.4, -11.9, 12.4, -14)]
+  ['Quầy Nhận Phòng', spot('mail-stop', -8.7, 80.4, -8.7, 79)], ['Library', spot('mail-stop', -47.7, -12.6, -49.5, -12.6)], ['Xưởng Rùa', spot('mail-stop', -3.6, -36.7, -3.6, -38)],
+  ['Đền Nến Cổ', spot('mail-stop', -54, -41.4, -54, -44)], ['Gác Đĩa Than', spot('mail-stop', -24.5, -13.7, -24.5, -16)], ['Nhà Trọ AFK', spot('mail-stop', INN.x + 6.4, INN.z - 1.4, INN.x + 4, INN.z - 1.4)], ['Nhà Ông Bà', spot('mail-stop', FAM.x + 8, FAM.z - 2, FAM.x + 6, FAM.z - 2)], ['Nhà Ăn', spot('mail-stop', 12.4, -11.9, 12.4, -14)]
 ];
-const INSPECT = [['Sảnh Cacao', spot('inspect', -34.2, 7.2, -41, 8)], ['Library', spot('inspect', -51.2, -12, -54, -12)], ['xưởng', spot('inspect', -4.4, -39.6, -3, -44)], ['cổng', spot('inspect', 1.2, 31.4, 0, 28)], ['sân khấu', spot('inspect', 15.6, 7.9, 20.5, 4)], ['tháp đồng hồ', spot('inspect', 4.6, -11.9, 3.4, -18)], ['chợ', spot('inspect', 25.2, -9.6, 28.6, -13)]];
+const INSPECT = [['Sảnh Cacao', spot('inspect', -34.2, 7.2, -41, 8)], ['Library', spot('inspect', -51.2, -12, -54, -12)], ['xưởng', spot('inspect', -4.4, -39.6, -3, -44)], ['cổng', spot('inspect', 1.2, 81.4, 0, 78)], ['sân khấu', spot('inspect', 15.6, 7.9, 20.5, 4)], ['tháp đồng hồ', spot('inspect', 4.6, -11.9, 3.4, -18)], ['chợ', spot('inspect', 25.2, -9.6, 28.6, -13)]];
 
 // Lie down in a bed that is already reached: sit on the foot end, lean back, sleep, sit up again
 function* sleepIn(n, b, sec, stop) {
   const size = n.rig.size, sitY = 0.12 + 0.7 * (1 - size), fx = lerp(b.ex, b.ex - Math.sin(b.yaw) * 2.6, 1 - size), fz = lerp(b.ez, b.ez - Math.cos(b.yaw) * 2.6, 1 - size); yield* slide(n, b.x, b.z, b.yaw, 0.9, 'sit'); n.floor = b.base; n.lift = sitY; yield* hold(n, 1, 'sit'); n.pose = 'lie'; const x0 = n.x, z0 = n.z; let t = 0;
   while (t < 1.2) { t += n.dt; const k = smooth(Math.min(1, t / 1.2)); n.x = lerp(x0, fx, k); n.z = lerp(z0, fz, k); n.pitch = -Math.PI / 2 * k; n.lift = lerp(sitY, b.y + 0.24 * size, k); yield; }
-  n.status = 'đang ngủ 💤'; b.quilt.position.y = 0.14 + 0.44 * size; let z = 0; yield* hold(n, sec, 'lie', { until: stop, each: e => { if (e > z) { z += 9; say(n, 'Zzz…', 2.6); } } }); b.quilt.position.y = 0; t = 0; n.pose = 'sit'; while (t < 0.9) { t += n.dt; const k = 1 - smooth(Math.min(1, t / 0.9)); n.x = lerp(x0, fx, k); n.z = lerp(z0, fz, k); n.pitch = -Math.PI / 2 * k; n.lift = lerp(sitY, b.y + 0.24 * size, k); n.pose = 'sit'; yield; }
-  n.pitch = 0; n.lift = sitY; yield* hold(n, 0.9, 'sit'); n.lift = 0; yield* slide(n, b.spot.x, b.spot.z, b.yaw, 0.7); n.anchored = false; n.floor = null; n.tired = 0;
+  n.status = 'đang ngủ 💤'; b.quilt.position.y = 0.14 + 0.44 * size; let z = 0; yield* hold(n, sec, 'lie', { until: stop, each: e => { if (e > z) { z += 9; say(n, 'Zzz…', 2.6); } } }); yield* getUp(n, b, x0, z0); n.tired = 0;
+}
+function* getUp(n, b, x0 = b.x, z0 = b.z) {
+  const size = n.rig.size, sitY = 0.12 + 0.7 * (1 - size), fx = lerp(b.ex, b.ex - Math.sin(b.yaw) * 2.6, 1 - size), fz = lerp(b.ez, b.ez - Math.cos(b.yaw) * 2.6, 1 - size); let t = 0; b.quilt.position.y = 0; n.pose = 'sit'; while (t < 0.9) { t += n.dt; const k = 1 - smooth(Math.min(1, t / 0.9)); n.x = lerp(x0, fx, k); n.z = lerp(z0, fz, k); n.pitch = -Math.PI / 2 * k; n.lift = lerp(sitY, b.y + 0.24 * size, k); n.pose = 'sit'; yield; }
+  n.pitch = 0; n.lift = sitY; yield* hold(n, 0.9, 'sit'); n.lift = 0; yield* slide(n, b.spot.x, b.spot.z, b.yaw, 0.7); n.anchored = false; n.floor = null;
 }
 // the village goes to bed around eleven, except on Christmas Eve and New Year's Eve
 function isNight() { const d = villageNow(), h = hourOf(d), m = d.getMonth(), q = d.getDate(), eve = m === 11 && (q === 24 || q === 31), day = m === 11 && q === 25 || m === 0 && q === 1; return eve && h >= 20 || day && h < 1.4 ? false : h >= 22.8 || h < 5.6; }
@@ -118,6 +121,8 @@ function* strideTo(n, x, z, v) { for (;;) { const dx = x - n.x, dz = z - n.z, d 
 function* downRun(n) { // down the ice, off the ramp (flight() does the flying), out over the presents
   let v = 1.4; while (n.x > PX(66.6)) { v = n.x > ICEPARK.foot ? Math.min(12.4, v + 4.4 * n.dt) : n.x > 82 ? v : damp(v, 4.4, 1.2, n.dt); n.x -= v * n.dt; n.z = damp(n.z, 38, 3, n.dt); n.yaw += wrapAngle(-Math.PI / 2 - n.yaw) * Math.min(1, n.dt * 7); n.pose = n.x > 82 ? 'glide' : 'skate'; yield; }
 }
+const OWN_HOME = { 'Lofi Girl': 'aframe', 'Vận Động Viên': 'aframe', 'Cần Thủ': 'stone', 'Thuyền Trưởng': 'stone' }; // the others sleep at the inn
+const bedOf = n => { const L = BEDS.filter(b => !b.by && b.tag === (OWN_HOME[n.name] || 'inn')); return L.length ? L[Math.floor(rnd() * L.length)] : null; };
 const ACTS = {
   cocoa: { txt: 'qua Sảnh Cacao làm ly nóng', ok: () => cafe.line.length < CAFE_LINE.length, *run(n) {
     n.status = 'đang tới Sảnh Cacao ☕'; if (!(yield* walk(n, { x: CAFE_DOOR.x, z: CAFE_DOOR.z + between(-0.6, 0.6) }))) return false;
@@ -191,7 +196,7 @@ const ACTS = {
     const rounds = n.role === 'fisher' ? 5 : 3; for (let i = 0; i < rounds; i++) { n.status = 'đang câu cá 🎣'; yield* hold(n, between(11, 20), 'fish'); n.bite = true; say(n, voice(n, 'bite'), 1.6); yield* hold(n, 1.5, 'fish'); if (rnd() < (n.role === 'fisher' ? 0.85 : 0.5)) { n.catch = true; f.caught = Math.min(3, f.caught + 1); say(n, voice(n, 'fish'), 2.2); yield* hold(n, 2, 'fish'); n.catch = false; f.fish.forEach((m, k) => { m.visible = k < f.caught; }); } else say(n, voice(n, 'fishLost'), 1.8); n.bite = false; }
     if (f.caught >= 3) { f.caught = 0; f.fish.forEach(m => { m.visible = false; }); say(n, voice(n, 'fishFull'), 2.2); } n.status = 'trả cần câu'; yield* standUp(n); unbook(n, f.seat); if (yield* walk(n, RODS)) yield* hold(n, 1, 'reach', { at: front(RODS) }); n.cold += 0.4; return true;
   } },
-  nap: { txt: 'về Nhà Trọ ngủ một giấc', ok: () => BEDS.some(b => b.tag === 'inn' && !b.by), *run(n) { const b = book(n, BEDS.filter(q => q.tag === 'inn')); if (!b) return true; n.status = 'về Nhà Trọ ngủ 🌙'; if (!(yield* walk(n, b.spot))) return false; say(n, voice(n, 'sleepy'), 2.4); const late = isNight(); yield* sleepIn(n, b, late ? between(300, 600) : between(50, 90), late ? awake : null); if (!isNight()) say(n, voice(n, 'wake'), 1.8); return true; } },
+  nap: { txt: 'về ngủ một giấc', ok: n => !!bedOf(n), *run(n) { const b = bedOf(n); if (!b) return true; b.by = n; n.booked.push(b); n.status = b.tag === 'inn' ? 'về Nhà Trọ ngủ 🌙' : 'về nhà ngủ 🌙'; if (!(yield* walk(n, b.spot))) return false; say(n, voice(n, 'sleepy'), 2.4); const late = isNight(); yield* sleepIn(n, b, late ? between(300, 600) : between(50, 90), late ? awake : null); if (!isNight()) say(n, voice(n, 'wake'), 1.8); return true; } },
   innfire: { txt: 'vô Nhà Trọ ngồi đọc báo', *run(n) { const c = book(n, INN_CHAIRS); if (!c) return true; n.status = 'vô Nhà Trọ ngồi nghỉ'; if (!(yield* sitOn(n, c, 'sit'))) return false; if (isNight() && rnd() < 0.8) { yield* hold(n, 5, 'sit'); yield* dozeOff(n, between(180, 380)); return true; } setGear(n, 'news'); n.status = 'đang đọc báo 📰'; yield* linger(n, between(42, 75), 'paper', 'innfire', () => INN_CHAIRS.map(q => q.by).filter(Boolean)); setGear(n, 'none'); n.tired *= 0.4; n.cold = 0; return true; } },
   eat: { txt: 'qua Nhà Ăn Làng ăn cơm', ok: () => HALL_SEATS.some(q => !q.by), *run(n) {
     const tr = TRAYS[0]; n.status = 'qua Nhà Ăn Làng 🍲'; const seat = book(n, HALL_SEATS); if (!seat) return true; if (!(yield* walk(n, { x: tr.x + between(-0.5, 0.3), z: tr.z + between(0, 0.5), fx: tr.fx, fz: tr.fz }))) return false; yield* hold(n, 1.1, 'reach', { at: front(tr) }); setGear(n, 'tray');
@@ -252,7 +257,7 @@ const ROLES = {
   guest: { photo: 3, shrine: 2, skate: 2, park: 2, ski: 1.6, snowman: 2.5, dance: 2, cocoa: 2, arcade: 1.5, vinyl: 1.5, mail: 1.2, seek: 0.7, fish: 1, study: 0.8, board: 1, eat: 2.5, snack: 3, bench: 2, lookout: 1.6, deer: 1.6, nap: 0.6 }
 };
 // where each thing happens (people prefer what is near) and what need it answers
-const PLACE = { cocoa: [-36, 9], bonfire: [3, 6], study: [-54, -12], vinyl: [-24, -20], arcade: [-15, -19], checkin: [-8, 32], rules: [4, 24], board: [-8, -34], shrine: [-54, -47], mail: [-28, 3], photo: [-9, 6], snowman: [10, 18], dance: [15, 3], ski: [54, -16], skate: [39, 34], park: [46, 34], fish: [48, 44], nap: [-48, 48], innfire: [-45, 48], eat: [15, -17], snack: [31, -10], seek: [2, -100], lookout: [2, -92], deer: [-29, -32], inspect: [-10, -5], news: [-8, -34], keep: [-54, -46], deliver: [-26, 3], haul: [-4, -36] };
+const PLACE = { cocoa: [-36, 9], bonfire: [3, 6], study: [-54, -12], vinyl: [-24, -20], arcade: [-15, -19], checkin: [-8, 82], rules: [-12, 82], board: [-8, -34], shrine: [-54, -47], mail: [-28, 3], photo: [-9, 6], snowman: [10, 18], dance: [15, 3], ski: [54, -16], skate: [39, 34], park: [46, 34], fish: [48, 44], nap: [-14, 65], innfire: [-11, 66], eat: [15, -17], snack: [31, -10], seek: [2, -100], lookout: [2, -92], deer: [-29, -32], inspect: [-10, -5], news: [-8, -34], keep: [-54, -46], deliver: [-26, 3], haul: [-4, -36] };
 const NEED = { cocoa: 'warm', bonfire: 'warm', innfire: 'rest', bench: 'rest', nap: 'sleep', eat: 'food', snack: 'food', ski: 'out', skate: 'out', park: 'out', fish: 'out', snowman: 'out', deer: 'out', lookout: 'far', seek: 'far' };
 const MERRY = { dance: 5, photo: 3, bonfire: 3, cocoa: 3, snack: 3, eat: 2, snowman: 2, shrine: 2, bench: 1.5, sofa: 2, storybook: 2 }; // the hours after midnight on Christmas
 function chooseAct(n, w = ROLES[n.role]) {
@@ -296,7 +301,7 @@ function* barista(n) {
 }
 // ---- who tidies up where. Stalls, the cafe and the canteen look after their own corner; the two street cleaners do the rest
 const HOMES = { skatesCarry: [() => SKATE_SHELF, 'đôi giày trượt', 'kệ giày'], skisCarry: [() => SKI_SPOTS, 'bộ ván', 'trạm ván'], rod: [() => [RODS], 'cần câu', 'kệ cần câu'], book: [() => SHELF_SPOTS, 'cuốn sách', 'thư viện'], tray: [() => TRAYS, 'khay cơm', 'Nhà Ăn'], trayDone: [() => TRAYS, 'khay ăn xong', 'Nhà Ăn'], candle: [() => CANDLE_SPOTS, 'cây nến', 'đền'], lantern: [() => [GUARD_DESK], 'đèn lồng', 'bàn trực'] };
-const boxed = (x0, z0, x1, z1) => q => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1, AREA = { cafe: boxed(-48.2, 0.4, -23.6, 17.6), hall: boxed(7, -25.4, 24, -10.5), nuts: boxed(22, -17, 31.3, -1), grill: boxed(31.3, -17, 40.5, -1), home: boxed(-22.4, 37, -3, 63), peak: q => Math.hypot(q.x - PEAK.x, q.z - PEAK.z) < 15 }, looked = q => Object.values(AREA).some(f => f(q));
+const boxed = (x0, z0, x1, z1) => q => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1, AREA = { cafe: boxed(-48.2, 0.4, -23.6, 17.6), hall: boxed(7, -25.4, 24, -10.5), nuts: boxed(22, -17, 31.3, -1), grill: boxed(31.3, -17, 40.5, -1), home: boxed(FAM.x - 9.4, FAM.z - 8, FAM.x + 10, FAM.z + 18), peak: q => Math.hypot(q.x - PEAK.x, q.z - PEAK.z) < 15 }, looked = q => Object.values(AREA).some(f => f(q));
 const ripe = q => { const age = simTime - q.t, junk = TRASH[q.gear] || q.gear === 'trayDone'; return !q.by && !q.fly && simTime > (q.skip || 0) && age > (junk ? 8 : 40) && !(q.own && age < (junk ? 30 : 150) && dist2D(q.own, q) < 5); }; // whoever put it down may still be coming back for it
 const mess = (n, area) => ITEMS.filter(q => ripe(q) && area(q)).sort((a, b) => dist2D(a, n) - dist2D(b, n))[0];
 function* tidyUp(n, it) {
@@ -307,7 +312,7 @@ function* tidyUp(n, it) {
 }
 function* cleaner(n) {
   for (let job = 0; ; job++) {
-    if (isNight() && BEDS.some(b => b.tag === 'inn' && !b.by)) { yield* perform(n, 'nap'); continue; }
+    if (isNight() && bedOf(n)) { yield* perform(n, 'nap'); continue; }
     const it = mess(n, AREA.cafe); if (it) { const T = TABLES.find(q => Math.hypot(q.x - it.x, q.z - it.z) < 0.95); if (yield* tidyUp(n, it)) { if (T && !messy(T)) { setGear(n, 'cloth'); n.status = 'quay lại lau bàn'; if (yield* walk(n, T.clean)) yield* hold(n, 3, 'wipe', { at: T }); setGear(n, 'none'); } } yield* hold(n, 0.5); continue; }
     if (job % 5 === 4) { if (n.hungry > 0.6) { yield* perform(n, 'eat'); continue; } const seat = book(n, CAFE_SEATS); if (seat) { n.status = 'ngồi nghỉ giải lao 🍪'; setGear(n, 'ginger'); if (yield* sitOn(n, seat, 'nibble')) yield* linger(n, between(26, 40), 'nibble', ['Nghỉ tay chút.', 'Sàn sạch rồi, khỏe ghê.'], () => seat.table.seats.map(q => q.by).filter(Boolean), () => !!mess(n, AREA.cafe)); yield* standUp(n); unbook(n, seat); setGear(n, 'none'); n.tired *= 0.4; n.hungry *= 0.7; } }
     else if (job % 3 === 0) { setGear(n, 'broom'); n.status = 'đang quét sàn quán 🧹'; for (const p of SWEEP_CAFE.slice().sort(() => rnd() - 0.5).slice(0, 3)) { if (yield* walk(n, p)) yield* hold(n, between(6, 10), 'sweep', { at: front(p) }); if (mess(n, AREA.cafe)) break; } }
@@ -336,7 +341,7 @@ const street = q => !looked(q); // everything nobody else is responsible for
 function streetCleaner(west) { // walks the roads with a shovel; picks up whatever lies near on the way
   const mine = q => west ? q.x < 4 : q.x > -4; return function* (n) {
     yield* hold(n, between(0.5, 2)); for (let job = 0; ; job++) {
-      if (isNight() && rnd() < 0.7 && BEDS.some(b => b.tag === 'inn' && !b.by)) { setGear(n, 'none'); yield* perform(n, 'nap'); continue; }
+      if (isNight() && rnd() < 0.7 && bedOf(n)) { setGear(n, 'none'); yield* perform(n, 'nap'); continue; }
       const it = mess(n, q => street(q) && (dist2D(q, n) < 34 || mine(q) && dist2D(q, n) < 80 && simTime - q.t > 90)); if (it) { setGear(n, 'none'); yield* tidyUp(n, it); continue; }
       if (n.hungry > 0.75 || n.cold > 1.1 || n.tired > 1.1) { setGear(n, 'none'); yield* perform(n, n.hungry > 0.75 ? 'eat' : n.cold > 1.1 ? pick(['bonfire', 'cocoa']) : 'bench'); n.tired *= 0.5; continue; }
       const d = DRIFTS.filter(q => !q.by && q.k > 0.4 && mine(q)).sort((a, b) => dist2D(a, n) - a.k * 14 - dist2D(b, n) + b.k * 14)[0];
@@ -348,7 +353,7 @@ function streetCleaner(west) { // walks the roads with a shovel; picks up whatev
     }
   };
 }
-const ROUNDS = [[[-0.9, 17], [-14, 9.8], [-23.2, 27]], [[-2.2, -21], [13, -8.3], [23.2, 22]], [[-23.2, -11.3], [-38, -26.2], [11.4, 8.6]]].map(r => r.map(([x, z]) => spot('patrol', x, z, 0, 0)));
+const ROUNDS = [[[-0.9, 17], [-14, 9.8], [-23.2, 27], [-44.4, 50.4]], [[-2.2, -21], [13, -8.3], [23.2, 22], [2, 48]], [[-23.2, -11.3], [-38, -26.2], [11.4, 8.6]]].map(r => r.map(([x, z]) => spot('patrol', x, z, 0, 0)));
 function* guard(n) {
   for (let r = 0; ; r = (r + 1) % ROUNDS.length) {
     n.status = 'về bàn trực'; if (yield* walk(n, GUARD_DESK)) { n.status = 'đang ghi Sổ Trực Đêm 📖'; yield* hold(n, between(12, 20), 'write', { at: front(GUARD_DESK) }); say(n, 'Ghi sổ: cổng an toàn.', 2.2); }
@@ -358,12 +363,12 @@ function* guard(n) {
 }
 function* receptionist(n) {
   if (dist2D(n, RECEPTION_POS) > 0.4) { n.anchored = false; n.status = 'quay lại quầy'; const g = snapGoal(RECEPTION_POS.x, RECEPTION_POS.z); for (let i = 0; i < 5 && !(yield* walk(n, g)); i++) yield* hold(n, 1.5); yield* slide(n, RECEPTION_POS.x, RECEPTION_POS.z, RECEPTION_POS.yaw, 1.4, 'walk'); n.pose = 'idle'; }
-  n.anchored = true; const pc = { x: -7.85, z: 29.2 };
+  n.anchored = true; const pc = { x: -7.85, z: 79.2 };
   for (;;) {
     const j = desk.job, c = desk.line[0]; if (j && j.state === 'new') { n.status = 'đang làm thẻ cho ' + j.who.name + ' 🪪'; yield* hold(n, 3.4, 'type', { at: pc }); setGear(n, 'card'); say(n, 'Thẻ ID của bạn đây, chào mừng tới làng!', 2.8); j.state = 'ready'; yield* hold(n, 10, 'give', { at: RECEPTION_LINE[0], until: () => j.state !== 'ready' }); setGear(n, 'none'); desk.job = null; }
     else if (c && dist2D(c, RECEPTION_LINE[0]) < 1) { n.status = 'đang tiếp khách'; yield* hold(n, 0.6, 'listen', { at: c }); }
-    else if (rnd() < 0.3) { n.status = 'uống trà gừng 🍵'; setGear(n, 'cup'); yield* hold(n, 16, 'drink', { at: { x: -6.8, z: 34 }, until: () => desk.line.length > 0 && dist2D(desk.line[0], RECEPTION_LINE[0]) < 1 }); setGear(n, 'none'); }
-    else if (rnd() < 0.5) { n.status = 'đang nhập sổ khách'; yield* hold(n, 4, 'type', { at: pc, until: () => desk.line.length > 0 && dist2D(desk.line[0], RECEPTION_LINE[0]) < 1 }); } else { n.status = 'đang trực quầy 🪪'; yield* hold(n, 4, 'idle', { at: { x: -6.8, z: 34 }, until: () => desk.line.length > 0 && dist2D(desk.line[0], RECEPTION_LINE[0]) < 1 }); }
+    else if (rnd() < 0.3) { n.status = 'uống trà gừng 🍵'; setGear(n, 'cup'); yield* hold(n, 16, 'drink', { at: { x: -6.8, z: 84 }, until: () => desk.line.length > 0 && dist2D(desk.line[0], RECEPTION_LINE[0]) < 1 }); setGear(n, 'none'); }
+    else if (rnd() < 0.5) { n.status = 'đang nhập sổ khách'; yield* hold(n, 4, 'type', { at: pc, until: () => desk.line.length > 0 && dist2D(desk.line[0], RECEPTION_LINE[0]) < 1 }); } else { n.status = 'đang trực quầy 🪪'; yield* hold(n, 4, 'idle', { at: { x: -6.8, z: 84 }, until: () => desk.line.length > 0 && dist2D(desk.line[0], RECEPTION_LINE[0]) < 1 }); }
   }
 }
 function* carpenter(n) {
@@ -422,7 +427,7 @@ function freeAllBut(n) { n.booked.slice().forEach(q => unbook(n, q)); }
 const CAST = [
   { name: 'Barista', brain: barista, x: -42.4, z: 9.4, yaw: Math.PI / 2, coat: 0x8a4a22, scarf: 0xf6ead0, hat: 'cap', hatColor: 0x5a2f16, apron: true, desc: 'Nhận món, pha ở máy phía sau rồi đưa tận tay khách. Vắng khách thì lau quầy.' },
   { name: 'Nhân Viên Dọn', brain: cleaner, x: -29.2, z: 9, coat: 0x1f9d6b, scarf: 0xf3f7fd, hat: 'cap', hatColor: 0x146b49, apron: true, desc: 'Ưu tiên gom ly khách để quên, sau đó quét sàn, lau bàn trống và lau kính.' },
-  { name: 'Bảo Vệ AutoMod', brain: guard, x: 6.8, z: 31.5, yaw: Math.PI, coat: 0x24407e, scarf: 0x3fa9f5, hat: 'cap', hatColor: 0x16264d, badge: true, vest: true, desc: 'Ghi Sổ Trực Đêm, gác cổng, ăn uống sưởi ấm rồi xách đèn đi tuần một vòng.' },
+  { name: 'Bảo Vệ AutoMod', brain: guard, x: 6.8, z: 81.5, yaw: Math.PI, coat: 0x24407e, scarf: 0x3fa9f5, hat: 'cap', hatColor: 0x16264d, badge: true, vest: true, desc: 'Ghi Sổ Trực Đêm, gác cổng, ăn uống sưởi ấm rồi xách đèn đi tuần một vòng.' },
   { name: 'Lễ Tân ID', brain: receptionist, x: RECEPTION_POS.x, z: RECEPTION_POS.z, coat: 0x2b7bc4, scarf: 0xffe08a, hat: 'none', hatColor: 0x7cc4f2, longHair: true, hair: 0x5b3420, desc: 'Nhập thông tin và cấp thẻ ID cho khách mới tại Quầy Nhận Phòng.' },
   { name: 'Rùa-Bot', brain: carpenter, x: -4.3, z: -42.4, coat: 0x2f9a56, scarf: 0xffe08a, hat: 'cap', hatColor: 0xe2a52b, shell: true, skin: 0x9fd08a, gloves: 0x9fd08a, hair: 0x2f7a45, desc: 'Thợ mộc của xưởng: lấy gỗ, cưa, đóng hộp quà rồi chất lên xe trượt.' },
   { name: 'Lofi Girl', brain: lofi, x: LOFI_SEAT.x, z: LOFI_SEAT.z, yaw: LOFI_SEAT.yaw, coat: 0x2f8a6b, scarf: 0xe5484d, hat: 'headphones', longHair: true, hair: 0x6b3a22, desc: 'Ngồi học bài trên sân khấu, đeo tai nghe nghe lo-fi suốt đêm.' },
@@ -435,14 +440,14 @@ const CAST = [
   { name: 'Gác Đền', role: 'keeper', x: -54, z: -38, coat: 0x8f2323, scarf: 0xf2b83c, hat: 'none', hatColor: 0x8f2323, robe: true, beard: true, hair: 0xe5e5e0, desc: 'Quét sân đền, thay nến trên bệ thờ và ngồi tĩnh tâm.' },
   { name: 'Vận Động Viên', role: 'athlete', x: 36, z: -9, coat: 0xe8622a, scarf: 0xf3f7fd, hat: 'beanie', hatColor: 0xffffff, pants: 0x20283d, pace: 3.3, desc: 'Hết trượt tuyết lại sang trượt băng, bước đi cũng nhanh hơn người khác.' },
   { name: 'Người Gửi Thư', role: 'postman', x: -24, z: 3, coat: 0xc8323a, scarf: 0xffe08a, hat: 'santa', bag: true, pace: 3.0, desc: 'Gom thư ở Hòm Thư Noel đi phát, và chở quà từ xưởng ra cây thông.' },
-  { name: 'Khách Mới', role: 'guest', x: 0, z: 38, yaw: Math.PI, coat: 0x4c4fd8, scarf: 0x7fd8ff, hat: 'beanie', hatColor: 0x7376f0, pack: 0x2f3a8a, desc: 'Vừa tới làng: làm thẻ ID, đọc nội quy rồi đi khám phá từng khu.' },
+  { name: 'Khách Mới', role: 'guest', x: 0, z: 90, yaw: Math.PI, coat: 0x4c4fd8, scarf: 0x7fd8ff, hat: 'beanie', hatColor: 0x7376f0, pack: 0x2f3a8a, desc: 'Vừa tới làng: làm thẻ ID, đọc nội quy rồi đi khám phá từng khu.' },
   { name: 'Bếp Trưởng', brain: chef, x: COOK.stove.x, z: COOK.stove.z, coat: 0xf3f5fa, scarf: 0xd92d2d, hat: 'chef', apron: true, pants: 0x3a4256, desc: 'Nấu súp, nướng gà, châm thêm đồ ăn ra quầy ở Nhà Ăn Làng. Hết giờ cao điểm thì tự thưởng một phần.' },
   { name: 'Cô Hạt Dẻ', brain: vendor(0), x: STALLS[0].vend.x, z: STALLS[0].vend.z, coat: 0x9b2f3f, scarf: 0xffe08a, hat: 'none', hatColor: 0xb8434f, longHair: true, hair: 0x4a2c1c, skirt: 0x5a2230, apron: true, desc: 'Rang hạt dẻ và bán bánh gừng ở Chợ Giáng Sinh.' },
   { name: 'Chú Xúc Xích', brain: vendor(1), x: STALLS[1].vend.x, z: STALLS[1].vend.z, coat: 0x2d6a45, scarf: 0xf3f7fd, hat: 'cap', hatColor: 0x1d4a30, apron: true, beard: true, hair: 0x6b4a2f, desc: 'Nướng xúc xích, nấu súp nóng. Khách tới là đưa tận tay.' }
 ];
 function* chef(n) {
   for (;;) {
-    if (isNight() && BEDS.some(b => b.tag === 'inn' && !b.by)) { n.status = 'tắt bếp, đi ngủ'; yield* perform(n, 'nap'); continue; }
+    if (isNight() && bedOf(n)) { n.status = 'tắt bếp, đi ngủ'; yield* perform(n, 'nap'); continue; }
     const it = mess(n, AREA.hall); if (it) { setGear(n, 'none'); yield* tidyUp(n, it); continue; }
     n.status = 'đang khuấy nồi súp 🍲'; setGear(n, 'ladle'); if (yield* walk(n, COOK.stove)) yield* hold(n, between(14, 24), 'stir', { at: front(COOK.stove) }); setGear(n, 'knife'); n.status = 'đang thái rau củ 🥕'; if (yield* walk(n, COOK.prep)) yield* hold(n, between(12, 20), 'chop', { at: front(COOK.prep) }); setGear(n, 'tray'); n.status = 'bưng món mới ra quầy'; const c = pick(COOK.serve); if (yield* walk(n, c)) { yield* hold(n, 1.4, 'give', { at: front(c) }); setGear(n, 'none'); if (rnd() < 0.6) say(n, pick(['Gà mới ra lò nè bà con!', 'Súp nóng đây!', 'Ai muốn thêm bánh không?']), 2.6); n.status = 'đứng quầy mời khách'; yield* hold(n, between(12, 20), 'idle', { at: front(c) }); } setGear(n, 'none');
     if (n.hungry > 0.7) { const s = book(n, HALL_SEATS); if (s) { n.status = 'tới lượt mình ăn 🍗'; if (yield* sitOn(n, s, 'sit')) { n.meal = s.meal; s.meal.visible = true; setGear(n, 'fork'); yield* linger(n, between(36, 52), 'eat', ['Tự khen: hơi bị ngon.', 'Món này thêm chút tiêu là vừa.'], () => s.table.seats.map(q => q.by).filter(Boolean)); s.meal.visible = false; n.meal = null; n.hungry = 0; } if (n.seat) yield* standUp(n); setGear(n, 'none'); unbook(n, s); } }
@@ -453,7 +458,7 @@ function vendor(i) {
     n.anchored = true; const S = STALLS[i], home = { x: S.x, z: S.z + 4 }, post = { x: S.vend.x, z: S.vend.z, yaw: 0 }, out = snapGoal(S.x, S.z - 2.6);
     const leave = function* () { S.shut = true; yield* slide(n, out.x, out.z, Math.PI, 1.5, 'walk'); n.anchored = false; }, open = function* () { S.shut = true; n.anchored = false; n.status = 'quay lại quầy'; for (let q = 0; q < 5 && !(yield* walk(n, out)); q++) yield* hold(n, 1.5); yield* slide(n, post.x, post.z, post.yaw, 1.5, 'walk'); n.pose = 'idle'; S.shut = false; }; // in and out through the curtain at the back
     if (dist2D(n, post) > 0.4) yield* open(); for (;;) {
-      if (isNight() && !S.line.some(l => l.by) && !S.order && BEDS.some(b => b.tag === 'inn' && !b.by)) { n.status = 'đóng quầy, về ngủ 🌙'; yield* leave(); yield* perform(n, 'nap'); yield* open(); continue; }
+      if (isNight() && !S.line.some(l => l.by) && !S.order && bedOf(n)) { n.status = 'đóng quầy, về ngủ 🌙'; yield* leave(); yield* perform(n, 'nap'); yield* open(); continue; }
       const it = !S.order && !S.line.some(l => l.by) && mess(n, i ? AREA.grill : AREA.nuts); if (it) { it.by = n; n.status = 'ra dọn khu trước quầy 🧹'; yield* leave(); for (let q = it, k = 0; q && k < 4; q = mess(n, i ? AREA.grill : AREA.nuts), k++) yield* tidyUp(n, q); yield* open(); continue; }
       const o = S.order; if (o && o.state === 'new') { o.state = 'making'; n.status = 'đang làm cho ' + o.who.name.replace('★ ', ''); setGear(n, 'ladle'); yield* hold(n, between(3, 5), 'stir', { at: { x: S.x + (S.kind && o.item !== 'soup' ? 0.9 : S.kind ? -1.2 : 1.2), z: S.z + 0.9 } }); setGear(n, o.item); say(n, fill(pick([o.item === 'candy' ? 'Của {you} đây, ngọt lắm nha!' : 'Của {you} đây, coi chừng nóng!', 'Ăn ngon nha {you}!', 'Tặng thêm {you} một viên kẹo nè.']), n, o.who), 2.4); o.state = 'ready'; yield* hold(n, 8, 'give', { at: o.spot, until: () => o.state !== 'ready' }); setGear(n, 'none'); }
       else { const u = rnd(), stop = () => S.order && S.order.state === 'new'; if (u < 0.5) { n.status = S.kind ? 'đang trở xúc xích 🌭' : 'đang rang hạt dẻ 🌰'; setGear(n, 'ladle'); yield* hold(n, between(10, 18), 'stir', { at: { x: S.x + (S.kind ? 0.9 : 1.2), z: S.z + 0.9 }, until: stop }); setGear(n, 'none'); } else if (u < 0.75) { n.status = 'mời khách'; if (rnd() < 0.5) say(n, S.kind ? 'Xúc xích nóng đây!' : 'Hạt dẻ nóng, bánh gừng đây!', 2.4); yield* hold(n, between(8, 14), 'idle', { at: home, until: stop }); } else { n.status = 'nhâm nhi ly trà nóng'; setGear(n, 'cup'); yield* hold(n, between(12, 18), 'drink', { at: home, until: stop }); setGear(n, 'none'); } }

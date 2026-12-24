@@ -27,13 +27,13 @@ function turnDeer(on, show = true) {
 const hooves = () => { if (!player.hoof) return false; showToast(player.aloft ? '🦌 Đang kéo xe giữa trời mà!' : '🦌 Tuần lộc đâu có tay. Bấm F để trở lại làm người đã'); return true; };
 function deerOf(a) { return a.deer || (a.deer = { rig: quad({ leg: 0.78, bw: 0.44, bh: 0.5, bl: 1.14, neck: 0.55, head: 0.31, snout: 0.6, fur: 0x8a6f55, belly: 0xb9a58c, muzzle: 0xd8cbb8, mane: 0xe9e0d0, sock: 0x4d3c2e, antler: 1.15, collar: a.isPlayer ? 0xc0272d : 0x2f6fde, nose: 0xff2a1a, s: 1.12 }), v: 0, ph: rnd(), seed: rnd() * 9, state: 'look' }); }
 function dressDeer(a, dt) { // called when the body is put in its place: the person is hidden, the animal stands there instead
-  a.rig.body.visible = !a.hoof; if (!a.hoof) { if (a.deer) a.deer.rig.root.visible = false; a.aloft = 0; return; }
+  a.rig.body.visible = !a.hoof; if (!a.hoof) { if (a.deer) a.deer.rig.root.visible = false; if (!a.reins) a.aloft = 0; return; }
   const d = deerOf(a), p = a.rig.root.position; if (a.gear !== 'none') setGear(a, 'none'); d.rig.root.visible = a.rig.root.visible; d.x = p.x; d.y = p.y; d.z = p.z; d.yaw = a.yaw; d.v = damp(d.v, a.sp || 0, 12, dt); if (d.rig.root.visible && !a.aloft) { d.rig.root.scale.setScalar(1.12); poseQuad(d, dt, time); }
 }
 const herd = () => { const L = []; if (player.hoof) L.push([net.guest ? net.me : 'h', player]); for (const [id, f] of net.friends) if (f.hoof) L.push([id, f]); return L.sort((a, b) => a[0] < b[0] ? -1 : 1).map(q => q[1]); };
 const PLACES_AHEAD = [4, 5, 2, 3, 0, 1], slotV = new THREE.Vector3(); // the first one leads, with the red nose
 function pullSleigh(dt, t) { // after the sleigh has moved, before the camera looks
-  const S = SLEIGH; if (S.t < 0) { if (S.crew) { S.deer.forEach(d => { d.rig.root.visible = true; }); S.crew.forEach(afterFlight); S.crew = null; } return; }
+  const S = SLEIGH; holdReins(); if (S.t < 0) { if (S.crew) { S.deer.forEach(d => { d.rig.root.visible = true; }); S.crew.forEach(afterFlight); S.crew = null; } return; }
   if (S.t < 1.2 || !S.crew) S.crew = herd(); const taken = S.crew.map((a, j) => a.hoof ? j < 6 ? PLACES_AHEAD[j] : j : -1); S.deer.forEach((d, i) => { d.rig.root.visible = !taken.includes(i); }); S.g.updateMatrixWorld(true);
   S.crew.forEach((a, j) => {
     const i = taken[j]; if (i < 0) return; const d = deerOf(a), k = smooth(clamp(Math.min((S.t - 0.3) / 3.4, (SLEIGH_LEN - 0.1 - S.t) / 3.2), 0, 1)); if (!a.aloft) { a.ground = { x: a.x, z: a.z, y: a.y || 0, yaw: a.yaw }; if (a.isPlayer) { if (a.task || a.nav) { stopTask(); stopNav(a); } showToast('🛷 Ho ho ho! Tới lượt mình kéo xe rồi!'); jingle(); } } a.aloft = Math.max(0.001, k); a.anchored = true; const G = a.ground;
@@ -41,6 +41,15 @@ function pullSleigh(dt, t) { // after the sleigh has moved, before the camera lo
     a.yaw = turn; d.x = p.x; d.y = p.y; d.z = p.z; d.yaw = turn; d.v = 5.4; d.rig.root.visible = true; poseQuad(d, dt, t); d.rig.root.rotation.set(S.g.rotation.x * k, turn, 0); d.rig.root.scale.setScalar(lerp(1.12, 1.7, k)); a.rig.root.rotation.set(0, turn, 0); a.rig.root.visible = true;
   });
 }
+// whoever wears the red suit from the trunk drives: the first of them by name, the same one on every computer
+const santas = () => { const L = []; if (isSanta(player)) L.push([net.guest ? net.me : 'h', player]); for (const [id, f] of net.friends) if (isSanta(f)) L.push([id, f]); return L.sort((a, b) => a[0] < b[0] ? -1 : 1).map(q => q[1]); };
+function holdReins() {
+  const S = SLEIGH, a = S.boss; if (S.t < 0) { if (a) { S.boss = null; S.santa.visible = true; offSleigh(a); } S.asked = false; return; }
+  if (!S.asked) { S.asked = true; S.boss = santas()[0] || null; S.santa.visible = !S.boss; const b = S.boss; if (b) { if (b.isPlayer) { if (b.task || b.nav) { stopTask(); stopNav(b); } if (b.ride) leaveTrain(b); if (b.seat) { b.seat.by = null; b.seat = null; } emptyHands(); showToast('🛷 Tới giờ rồi! Lên xe, cầm cương nào… HO HO HO!'); jingle(); } b.ground = { x: b.x, z: b.z, y: b.y || 0, yaw: b.yaw }; b.reins = b.rig.root.scale.x || 1; } }
+  const b = S.boss; if (!b || !b.reins) return; const k = smooth(clamp(Math.min((S.t - 0.3) / 3.4, (SLEIGH_LEN - 0.1 - S.t) / 3.2), 0, 1)), G = b.ground; b.aloft = Math.max(0.001, k); b.anchored = true; b.pose = 'sit'; S.g.updateMatrixWorld(true); slotV.set(0, 0.46, 0.1).applyMatrix4(S.g.matrixWorld);
+  const p = b.rig.root.position.set(lerp(G.x, slotV.x, k), lerp(G.y, slotV.y, k) + Math.sin(k * Math.PI) * 5, lerp(G.z, slotV.z, k)); b.yaw = G.yaw + wrapAngle(S.g.rotation.y - G.yaw) * Math.min(1, k * 3); b.rig.root.rotation.set(S.g.rotation.x * k, b.yaw, 0); b.rig.root.scale.setScalar(b.reins * lerp(1, 1.7, k)); b.rig.root.visible = true; b.rig.body.visible = true; if (k > 0.9 && b.isPlayer && !(b.wave > 0) && Math.sin(S.t * 0.9) > 0.93) b.wave = 1.4; if (p.y > 26 && Math.random() < 0.3) spark(p.x + between(-1, 1), p.y + 1, p.z + between(-1, 1), between(-1, 1), between(-3, -1), between(-1, 1), pick([FW.red, FW.green, FW.gold]), time, between(1.6, 3), between(0.3, 0.6), 0.6, 1.4, 0, rnd(), 0.4);
+}
+function offSleigh(a) { const G = a.ground; a.rig.root.scale.setScalar(a.reins || 1); a.reins = 0; a.aloft = 0; if (G) a.yaw = G.yaw; if (!a.isPlayer) return; a.anchored = false; a.y = undefined; a.pose = 'idle'; if (SLEIGH.real) { const n = (recall('lang.giao') || 0) + 1; remember('lang.giao', n); a.wave = 2; showToast(`🎅 Giao hết quà trước khi trời sáng! Bạn đã làm Ông Già Noel ${n > 1 ? n + ' đêm' : 'một đêm'} rồi đó ✨`); } else showToast('🛷 Bay thử êm ru! Tới giờ bắn pháo hoa mới là chuyến thiệt'); }
 function afterFlight(a) {
   if (!a.aloft) return; a.aloft = 0; const G = a.ground; if (G) a.yaw = G.yaw; if (!a.isPlayer) return; a.anchored = false; a.y = undefined;
   if (SLEIGH.real) { const n = (recall('lang.loc') || play.flown || 0) + 1; play.flown = n; remember('lang.loc', n); turnDeer(false); a.wave = 2; showToast(`🎅 “Cảm ơn con, năm nay quà tới đúng giờ!” Bạn đã kéo xe cho Ông Già Noel ${n > 1 ? n + ' lần' : 'rồi đó'} 🦌✨`); } else showToast('🦌 Bay tập xong! Tới giờ bắn pháo hoa là bay thiệt, còn đi dạo thì cứ đi');

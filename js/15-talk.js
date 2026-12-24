@@ -14,6 +14,7 @@ const WHO = {
   'Bảo Vệ AutoMod': { lv: 3, g: 'm', t: 'anh', kt: 'chú', s: 'Bảo Vệ' }, 'Quản Gia': { lv: 3, g: 'm', t: 'chú', kt: 'chú', s: 'Quản Gia' }, 'Bếp Trưởng': { lv: 3, g: 'm', t: 'chú', kt: 'chú', s: 'Bếp Trưởng' },
   'Cô Hạt Dẻ': { lv: 3, g: 'f', t: 'cô', kt: 'cô', s: 'Hạt Dẻ' }, 'Chú Xúc Xích': { lv: 3, g: 'm', t: 'chú', kt: 'chú', s: 'Xúc Xích' }, 'Cần Thủ': { lv: 4, g: 'm', t: 'bác', kt: 'ông', s: 'Cần Thủ' }, 'Gác Đền': { lv: 4, g: 'm', t: 'ông', kt: 'ông', s: 'Gác Đền' },
   'Trưởng Ga': { lv: 3, g: 'm', t: 'chú', kt: 'chú', s: 'Trưởng Ga' }, 'Thuyền Trưởng': { lv: 4, g: 'm', t: 'bác', kt: 'ông', s: 'Thuyền Trưởng' },
+  'Cô Lụa': { lv: 3, g: 'f', t: 'cô', kt: 'cô', s: 'Lụa' }, 'Anh Bưu Thiếp': { lv: 2, g: 'm', t: 'anh', s: 'Bưu Thiếp' }, 'Chị Mì': { lv: 2, g: 'f', t: 'chị', s: 'Mì' }, 'Bác Gỗ': { lv: 4, g: 'm', t: 'bác', kt: 'ông', s: 'Gỗ' }, 'Cô Lan': { lv: 3, g: 'f', t: 'cô', kt: 'cô', s: 'Lan' },
   'Cô Sáu Lao Công': { lv: 3, g: 'f', t: 'cô', kt: 'cô', s: 'Sáu', call: 'cô Sáu' }, 'Chú Tám Xúc Tuyết': { lv: 3, g: 'm', t: 'chú', kt: 'chú', s: 'Tám', call: 'chú Tám' }
 };
 const FAMILY = ['Ông Nội', 'Bà Nội', 'Bố', 'Mẹ', 'Mai', 'Bin', 'Bé Na'];
@@ -99,6 +100,12 @@ const VOICE = {
   toast: { 'Ông Nội': ['Chúc cả nhà bình an!'], 'Bà Nội': ['Con cháu đủ mặt là bà vui rồi.'], 'Mẹ': ['Giáng Sinh ấm áp nha cả nhà!'], Mai: ['Con chúc ông bà mạnh khỏe!'], Bin: ['Cụng ly! Cụng ly!'], any: ['Giáng Sinh an lành!'] },
   watchKids: { 'Ông Nội': ['Nhìn tụi nhỏ vui ghê.', 'Hồi nhỏ thằng bố nó cũng vậy.'], 'Bà Nội': ['Năm nay đông đủ là quý rồi.', 'Trà gừng ấm bụng.'], 'Bố': ['Bin mở từ từ, rách hộp bây giờ.', 'Nhìn tụi nhỏ vui ghê.'], 'Mẹ': ['Nhớ cảm ơn ông bà nha con.', 'Năm nay đông đủ là quý rồi.'], any: ['Vui ghê.'] },
   hallo: { any: ['Chào {hey}!'] },
+  wheel: { any: ['Trên này thấy cả ngọn hải đăng luôn!', 'Gió hơi lạnh mà đáng ghê.', 'Nhìn nhà mình nhỏ xíu kìa.'], k: ['Cao quá! Con thấy hết trơn!', 'Quay nhanh hơn được không?'], y: ['Đừng có lắc cabin, xin đó.', 'Chụp một tấm, tí lên story.'], m: ['Lâu rồi mới lên đu quay.'], e: ['Hồi trẻ ông rước bà lên đây chớ đâu.'], 'Gamer': ['Tầm nhìn này mở full map luôn.'], 'Quản Gia': ['Từ đây kiểm tra được mười hai mái nhà.'], 'Bin': ['Con thấy ông già Noel rồi! À… ống khói.'] },
+  merry: { any: ['Con này tên Rudolph nè.', 'Lớn rồi vẫn mê vòng xoay.'], k: ['Nhanh lên tuần lộc ơi!', 'Con cưỡi con mũi đỏ!', 'Thêm vòng nữa nha!'], y: ['Đừng quay phim tui.'], m: ['Bám chắc nha con.'], e: ['Chóng mặt chút xíu… mà vui.'], 'Bác Gỗ': ['Con này tôi đẽo mất bốn tháng.'] },
+  fair: { any: ['Kẹo bông dính hết mũi rồi.', 'Bắp rang bơ mùi thơm muốn xỉu.', 'Lát chơi đập búa không?'], k: ['Con muốn cái màu hồng!'], y: ['Thử đập búa coi ai mạnh hơn.'], m: ['Ăn từ từ, còn chừa bụng ăn tối.'], e: ['Hội chợ năm nào cũng đông vui.'] },
+  browse: { any: ['Cái này làm quà hợp ghê.', 'Coi thôi mà… chắc mua một cái.', 'Đẹp vậy mà để trong tủ kính uổng ghê.'], k: ['Cái đó! Cái đó kìa!', 'Có cái nào kêu được không ta?'], y: ['Mua tặng ai bây giờ ta?', 'Hết tiền rồi mà tay vẫn cầm lên.'], m: ['Mua cho tụi nhỏ mỗi đứa một cái.'], e: ['Hồi nhỏ có một con y chang vậy.'], 'Khách Mới': ['Phải mang cái gì về làm kỷ niệm chứ.'], 'Quản Gia': ['Hàng bày ngay ngắn, tôi duyệt.'], 'Rùa-Bot': ['Mộng gỗ này ghép khéo đó.'] },
+  tryOn: { any: ['Mặc vô thấy ấm liền.', 'Size này vừa in luôn!'], y: ['Đỏ hay xanh ta?', 'Mặc cái này đi đón Giáng Sinh là chuẩn.'], e: ['Áo len phải dài tay mới ấm.'], 'Gamer': ['Có áo nào cộng thêm máu không?'], 'Vận Động Viên': ['Nhẹ, co giãn, lấy cái này.'] },
+  orderWare: { k: ['{hey} ơi, {me} mua {wish}!'], any: ['Gói giúp {me} {wish} nha {you}!', 'Cho {me} lấy {wish}, làm quà đó {you}.'] },
   litter: { any: ['Ai làm rơi ở đây vậy ta?', 'Nhặt lên là sạch liền.', 'Tuyết trắng vầy mà có rác là thấy liền.'] }
 };
 const groupOf = n => ['b', 'k', 'y', 'm', 'e'][who(n).lv];
@@ -109,6 +116,8 @@ function voice(n, key, to = null) {
 
 // ---- conversations. q is asked by a, r is the answer in b's own words, about b's own work
 const JOBS = {
+  'Cô Lụa': [['Áo đỏ hay áo xanh hợp với {me} hơn {you}?', '{da}vô phòng thử là biết liền, gương nhà {me} không nói dối.'], ['{you} may cái áo mất bao lâu?', 'Ba ngày may, một ngày ngắm.']], 'Anh Bưu Thiếp': [['Quả cầu nào bán chạy nhất {hey}?', '{da}quả có tháp đồng hồ, lắc một cái là nhớ làng liền.'], ['Quả cầu bự ngoài kia bán không {hey}?', '{da}không bán đâu. Lắc mạnh quá là ngoài trời cũng nổi bão theo đó.']],
+  'Chị Mì': [['Bánh gì vừa ra lò vậy {hey}?', '{da}bánh khúc cây, còn nóng hổi.'], ['Nhà bánh gừng này ăn được không {hey}?', '{da}ăn được, mà ăn xong là {me} hết chỗ bán đó.']], 'Bác Gỗ': [['Con lính gỗ này kẹp hạt được thiệt không {you}?', 'Được chứ, hạt dẻ của cô Hạt Dẻ nó cắn cái rụp.'], ['{you} làm món nào lâu nhất?', 'Con ngựa gỗ, vì đứa nào ghé cũng đòi cưỡi thử.']], 'Cô Lan': [['Trong này ấm ghê {you}!', 'Cây sợ lạnh mà, {you} vô nhớ khép cửa giùm.'], ['Cam này hái được chưa {you}?', 'Để thêm vài bữa nữa cho ngọt.']],
   'Cô Sáu Lao Công': [['Đường sạch quá {you}, dọn từ mấy giờ vậy?', '{da}từ lúc gà chưa gáy đó.'], ['Nhặt được gì lạ không {you}?', '{da}hôm qua được nguyên đôi giày trượt, còn ấm.']], 'Chú Tám Xúc Tuyết': [['Xúc xong chưa {you}?', '{da}xong rồi, mà nhìn lên trời thì lại chưa.'], ['Xẻng nặng không {you}?', '{da}quen tay rồi, coi như tập gym khỏi đóng tiền.']],
   'Trưởng Ga': [['Chuyến tới mấy giờ chạy vậy {you}?', '{da}hai phút một chuyến, chưa trễ giây nào.'], ['Cột 9¾ là thiệt hả {you}?', '{da}gạch thôi mà… chắc vậy. Đừng đẩy xe hành lý vô đó là được.']],
   'Thuyền Trưởng': [['Biển bữa nay êm không {you}?', 'Êm, hải âu đậu đầy cột buồm.'], ['Con tàu lớn ngoài kia của ai vậy {you}?', 'Nữ Hoàng Tuyết, mùa Noel nào cũng ghé.']],

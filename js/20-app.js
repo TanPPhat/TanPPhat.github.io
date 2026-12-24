@@ -38,7 +38,7 @@ $('act-e').addEventListener('click', () => act(0)); $('act-f').addEventListener(
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 32), new THREE.MeshBasicMaterial({ color: lin(0xffc94d), transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); ring.rotation.x = -Math.PI / 2; ring.userData.noBake = true; scene.add(ring);
 function settle() { if (cam.fresh === false || cam.touched > 0) { cam.fresh = false; return; } cam.fresh = false; if (cam.mode === 'follow' && cam.follow === player && cam.pitch < 0.2) cam.tween = { yaw: cam.yaw, pitch: 0.34, t: 2.2 }; } // the page opens on a low view through the gate; the first step lifts the camera to a walking view
 function playerGo(x, z) {
-  if (player.aloft) return; if (player.locked) return showToast('Đang trên cáp kéo, chờ tới đỉnh đã!'); settle();
+  if (player.aloft) return; if (player.locked) return lockedNote(); settle();
   player.wantSeat = null; const go = () => { if (goTo(player, x, z, keys.ShiftLeft ? 8 : 5.6)) { const g = player.nav.goal; ring.position.set(g.x, groundY(g.x, g.z) + 0.05, g.z); ring.material.opacity = 0.95; } else showToast('Chỗ đó không đi tới được'); };
   if (player.seat) player.task = (function* () { yield* leaveSeat(); go(); })(); else { stopTask(); go(); }
 }
@@ -60,7 +60,8 @@ function updatePlayer(dt) {
   const ice = onIce(player); player.drive = null; player.grip = ice && !player.nav ? g === 'skates' ? (mx || mz ? 2.6 : 0.95) : 1.5 : 11;
   if ((mx || mz) && !player.locked && !player.aloft) {
     settle();
-    if (player.ride) { if (TRAIN.stop < 0) { if (!player.ride.out && time - (play.told || -9) > 5) { play.told = time; showToast(`Tàu đang chạy, còn ${Math.ceil(TRAIN.left)} giây tới ${STOPS[TRAIN.to]}. Bấm E để xuống ở đó`); } } else if (!player.ride.out) { player.ride.out = true; player.task = leaveSeat(); } }
+    if (player.ride && player.ride.car > 4) { const C = CARS[player.ride.car]; if (!C.ready()) { if (!player.ride.out && time - (play.told || -9) > 5) { play.told = time; showToast(`Còn ${Math.ceil(C.wait() || 1)} giây mới về tới ${C.where}. Bấm E để xuống ở đó`); } } else if (!player.ride.out) { player.ride.out = true; player.task = leaveSeat(); } }
+    else if (player.ride) { if (TRAIN.stop < 0) { if (!player.ride.out && time - (play.told || -9) > 5) { play.told = time; showToast(`Tàu đang chạy, còn ${Math.ceil(TRAIN.left)} giây tới ${STOPS[TRAIN.to]}. Bấm E để xuống ở đó`); } } else if (!player.ride.out) { player.ride.out = true; player.task = leaveSeat(); } }
     else if (player.seat) { if (player.pose !== 'idle') player.task = leaveSeat(); }
     else if (player.pose !== 'floor') { if (player.task) stopTask(); stopNav(player); const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), wx = mx * c + mz * s, wz = -mx * s + mz * c, l = Math.hypot(wx, wz); let v = (keys.ShiftLeft || keys.ShiftRight ? 8 : 5) * (player.hoof ? 1.3 : 1); if (g === 'skates') v = ice ? 8.5 : 2.6; if (g === 'tray' || g === 'trayDone') v = Math.min(v, 4); if (push < 1) v *= push; v *= climbing(player, wx, wz); player.drive = { x: wx / l * v, z: wz / l * v }; }
   }
@@ -114,7 +115,7 @@ function setQuality(q, tell = true) {
   quality = q; tuning = q === 0; before = null; slow = 0; lite = false; const max = q === 3; sun.castShadow = q !== 1; setRatio(startRatio());
   if (max !== MAXED) { // more real lamps, finer and wider shadows, thicker snow, clearer air, nothing left out for being small or far
     MAXED = max; lampCount(max ? (COARSE ? 6 : 14) : LAMPS); const size = COARSE ? 2048 : max ? Math.min(6144, renderer.capabilities.maxTextureSize) : 4096; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    if (max && !moreSnow) moreSnow = snowField(); if (moreSnow) moreSnow.visible = max; scene.fog.density = max ? 0.0034 : 0.0046; smallT = 0;
+    if (max && !moreSnow) moreSnow = snowField(); if (moreSnow) moreSnow.visible = max; smallT = 0;
   }
   document.querySelectorAll('[data-quality]').forEach(b => b.classList.toggle('active', b.dataset.quality === QUALITY[q][0])); try { localStorage.setItem('lang.net', QUALITY[q][0]); } catch (e) { /* private window */ }
   if (tell) showToast(max ? '🔥 Bật hết: đèn, bóng đổ, tuyết, nhìn xa. Tên và lời thoại vẫn theo nút 🏷️' : q === 1 ? '🍃 Tắt bóng đổ, giảm độ nét cho nhẹ máy' : q === 2 ? '💎 Vẽ nét gấp đôi' : '⚙️ Tự động chỉnh theo sức máy');
@@ -159,7 +160,7 @@ let nearT = 0; const nearest = new Set();
 function updateTags() {
   if (names === 0 && (nearT -= 1) <= 0) { nearT = 12; const L = []; for (const a of npcs) { const d = camera.position.distanceTo(a.rig.root.position); a.tag.near = wantsTag(a, d); if (a.tag.near) L.push([a, Math.min(dist2D(a, player), d * 0.4) - (a === cam.follow ? 99 : 0)]); } nearest.clear(); L.sort((p, q) => p[1] - q[1]).slice(0, 5).forEach(q => nearest.add(q[0])); } // a crowd shows five names at most
   for (const a of actors) {
-    const t = a.tag, r = a.rig.root.position, d = camera.position.distanceTo(r), want = names === 0 && !a.isPlayer && !a.isFriend ? nearest.has(a) : wantsTag(a, d), p = want ? project(r.x, r.y + (a.pose === 'lie' ? 0.9 : (a.seat || a.pose === 'crouch' || a.pose === 'floor' || a.pose === 'open' ? 2.5 : 2.85) * a.rig.size + 0.12), r.z) : null; show(t, t.w, !!p); if (!p) continue;
+    const t = a.tag, r = a.rig.root.position, d = camera.position.distanceTo(r), want = names === 0 && !a.isPlayer && !a.isFriend ? nearest.has(a) : wantsTag(a, d), p = want ? project(r.x, r.y + (a.pose === 'lie' ? 0.9 : (a.seat || a.pose === 'crouch' || a.pose === 'floor' || a.pose === 'open' ? 2.3 : 2.68) * a.rig.size + 0.12), r.z) : null; show(t, t.w, !!p); if (!p) continue;
     t.w.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0)`; t.w.style.zIndex = a.speech ? 999 : Math.round(500 - d * 4); const far = d > 24 && a !== cam.follow; if (far !== t.far) { t.far = far; t.w.classList.toggle('far', far); }
     const pill = !a.isPlayer || names === 1; if (pill !== t.pill) { t.pill = pill; t.pillE.style.display = pill ? '' : 'none'; }
     const s = a.isPlayer ? (a.seat ? '🪑 đang ngồi' : HOLDING[a.gear] || '') : a.isFriend ? HOLDING[a.gear] || '' : a.chat ? 'đang trò chuyện 💬' : a.fest ? '' : a.status; if (s !== t.s) { t.s = s; t.state.textContent = s ? '· ' + s : ''; } if (a.speech !== t.b) { t.b = a.speech; t.bubble.textContent = a.speech; t.bubble.hidden = !a.speech; }

@@ -42,59 +42,75 @@ const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k);
 // =========================================================
 const animated = [], DOORS = [], ROOFS = [], PERCHES = []; // perches: where birds may land
 
-function road(x1, z1, x2, z2) {
-  const a = Math.round(x1 / 3), b = Math.round(z1 / 3), c = Math.round(x2 / 3), d = Math.round(z2 / 3);
-  for (let x = Math.min(a, c); x <= Math.max(a, c); x++) for (let z = Math.min(b, d); z <= Math.max(b, d); z++) if (![-1.4, 1.4].every(i => [-1.4, 1.4].every(k => onPlaza(x * 3 + i, z * 3 + k)))) roadSet.add(x + ',' + z);
+// ---- streets are centre lines with a width. The order below is the order of rank: a lane ends where a street begins
+//      main: the high street, pavement and carriageway. street: paved, with kerbs. lane: trodden gravel. path: slabs from a road to a front door
+const HAMLET = -50, AVENUE = -28, FOREST_Z = -31.5;
+const ROADS = [
+  ['main', 4.6, [[0, 19], [0, 88]]],                                                       // the high street: plaza -> gate -> promenade
+  ['street', 2.8, [[-103, 90], [87, 90]]],                                                  // the promenade: harbour - station - ice park
+  ['street', 2.8, [[0, 88], [0, 96]]],                                                      // the station forecourt
+  ['street', 2.3, [[-24, -12], [-24, 17], [AVENUE, 26], [AVENUE, 90]]],                     // west avenue: north street - café - hamlet - promenade
+  ['street', 2.6, [[-11, 9], [-24, 9]]],                                                    // plaza -> café
+  ['street', 2.3, [[-47.5, -12], [-1, -12]]],                                               // north street: library - vinyl - arcade - plaza
+  ['street', 2.0, [[-3, -12], [-3, -39]]],                                                // up to the workshop
+  ['street', 2.6, [[14, -9], [60, -9]]],                                                    // market street
+  ['street', 2.2, [[60, -9], [138, -9]]],                                                   // to the east crossing
+  ['street', 2.2, [[60, -9], [60, 12]]],
+  ['street', 2.3, [[17, 12], [87, 12]]],                                                    // east avenue: plaza -> ice park
+  ['street', 2.3, [[87, 12], [87, 16]]],
+  ['street', 2.0, [[24, 12], [24, 90]]],                                                    // lake shore
+  ['street', 2.0, [[87, 62], [87, 90]]],
+  ['street', 2.3, [[-103, 42], [-103, 90]]],                                                // harbour front
+  ['lane', 1.8, [[-25, 21.4], [HAMLET + 3, 21.4], [HAMLET, 24.4], [HAMLET, 90]]],            // the hamlet: a loop off the avenue
+  ['lane', 1.8, [[HAMLET, 90], [-45, 99], [-45, 111]]],                                     // to the south crossing
+  ['lane', 1.7, [[AVENUE, 51], [HAMLET, 51]]],
+  ['lane', 1.8, [[-54, FOREST_Z], [9, FOREST_Z]]],                                          // the forest road
+  ['lane', 1.8, [[-54, FOREST_Z], [-54, -42.6]]],                                           // shrine
+  ['lane', 1.9, [[9, FOREST_Z], [9, -52]]],                                                 // the mountain
+  ['lane', 2.0, [[24, 75], [51, 75]]],                                                      // the winter fair
+  ['path', 1.5, [[54.4, -9], [54.4, -13.6]]],                                               // ski hut
+  ['path', 1.2, [[-4, 43.1], [-26, 43.1]]],                                                 // the alley between the tailor and the inn
+  ['path', 1.5, [[-14.5, -12], [-14.5, -16]]],                                              // arcade
+].map(([k, h, pts]) => ({ k, h, pts }));
+const segD = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+const lineD = (x, z, pts) => { let d = 1e9; for (let i = 1; i < pts.length; i++) d = Math.min(d, segD(x, z, pts[i - 1], pts[i])); return d; };
+function roadIn(R) { // marks the ground it covers, see onRoad
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of R.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  R.box = [x0 - R.h, z0 - R.h, x1 + R.h, z1 + R.h]; for (let x = Math.floor((x0 - R.h) * 2) / 2 + 0.25; x < x1 + R.h; x += 0.5) for (let z = Math.floor((z0 - R.h) * 2) / 2 + 0.25; z < z1 + R.h; z += 0.5) if (lineD(x, z, R.pts) < R.h) paveAt(x, z);
 }
-road(-3, 24, 3, 72);        // the high street: plaza -> gate
-road(0, 21, 0, 93);         // through the gate -> station square
-road(-18, 9, -24, 9);       // plaza -> café avenue
-road(-24, -12, -24, 90);    // west avenue
-road(-48, -12, -3, -12);    // library - vinyl - arcade - plaza north
-road(-24, -15, -24, -15);   // vinyl doorstep
-road(-15, -15, -15, -15);   // arcade doorstep
-road(24, 75, 51, 75);       // the winter fair
-road(-24, 51, -57, 51);     // the hamlet: lane to the grandparents' gate
-road(-45, 33, -45, 111);    // the hamlet lane, on to the south crossing
-road(-3, -12, -3, -36);     // factory
-road(15, -12, 15, -12);     // village hall doorstep
-road(-3, -27, 9, -27);      // to the mountain
-road(9, -27, 9, -51);
-road(-54, -27, -3, -27);    // forest road
-road(-54, -27, -54, -42);   // shrine gate
-road(18, -9, 60, -9);       // market street -> ski mountain
-road(54, -9, 54, -12);      // ski hut
-road(60, -9, 60, 12);       // east lane
-road(60, -9, 138, -9);      // to the east crossing
-road(27, 12, 87, 12);       // east avenue: plaza -> ice park
-road(87, 12, 87, 15);
-road(24, 12, 24, 90);       // lake shore
-road(-104, 90, 87, 90);     // south promenade: harbour - station - ice park
-road(87, 63, 87, 90);
-road(-105, 42, -105, 90);   // harbour front
-
-const lampSites = [], curbs = [];
-{
-  const g = new THREE.Group(); scene.add(g); const at = (x, z) => roadSet.has(x + ',' + z);
-  for (const key of roadSet) {
-    const [gx, gz] = key.split(',').map(Number), x = gx * 3, z = gz * 3;
-    const has = (i, k) => at(gx + i, gz + k) || onPlaza(x + i * 2.2, z + k * 2.2);
-    const n = has(0, -1), s = has(0, 1), e = has(1, 0), w = has(-1, 0);
-    addBox(g, 3, 0.1, 3, ((gx + gz) & 1) ? 0x8593ab : 0x8d9bb3, x, 0.04, z, { tex: 'brick', uv: 3, cast: false });
-    if (!n) curbs.push([x, z, 0, -1]); if (!s) curbs.push([x, z, 0, 1]); if (!w) curbs.push([x, z, -1, 0]); if (!e) curbs.push([x, z, 1, 0]);
-  }
-  // street lamps: every straight stretch between two corners gets them at even distances, taking turns left and right
-  const done = new Set(), cross = (gx, gz) => (at(gx + 1, gz) || at(gx - 1, gz)) && (at(gx, gz + 1) || at(gx, gz - 1));
-  for (const [i, k] of [[1, 0], [0, 1]]) for (const key of roadSet) {
-    const [gx, gz] = key.split(',').map(Number); if (done.has(key + i) || !at(gx + i, gz + k) && !at(gx - i, gz - k)) continue; let a = 0, b = 0; while (at(gx - i * (a + 1), gz - k * (a + 1)) && !cross(gx - i * a, gz - k * a)) a++; while (at(gx + i * (b + 1), gz + k * (b + 1)) && !cross(gx + i * b, gz + k * b)) b++;
-    for (let u = -a; u <= b; u++) done.add((gx + i * u) + ',' + (gz + k * u) + i); const L = (a + b) * 3; if (L < 9) continue; const n = Math.max(1, Math.round(L / 13)), x0 = (gx - i * a) * 3, z0 = (gz - k * a) * 3; for (let j = 0; j < n; j++) { const d = L * (j + 0.5) / n, side = j % 2 ? 1 : -1; lampSites.push([x0 + i * d, z0 + k * d, i, k, side]); }
-  }
+ROADS.forEach(roadIn);
+// from a door to the road in front of it
+function pathTo(x, z, fx, fz, h = 1.05) {
+  for (let d = 0.4; d < 24; d += 0.25) if (onRoad(x + fx * d, z + fz * d) || onPlaza(x + fx * d, z + fz * d)) { if (d < 0.9) return; const R = { k: 'path', h, pts: [[x, z], [x + fx * (d + 0.6), z + fz * (d + 0.6)]] }; ROADS.push(R); roadIn(R); return; }
+  let best = null, bd = 30; for (const R of ROADS) if (R.k !== 'path') for (let i = 1; i < R.pts.length; i++) { const [ax, az] = R.pts[i - 1], [bx, bz] = R.pts[i], L = Math.hypot(bx - ax, bz - az), t = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (L * L), 0, 1), qx = ax + (bx - ax) * t, qz = az + (bz - az) * t, d = Math.hypot(x - qx, z - qz); if (d < bd) { bd = d; best = [qx, qz]; } }
+  if (best) { const R = { k: 'path', h, pts: [[x, z], [x + fx * 2.5, z + fz * 2.5], best] }; ROADS.push(R); roadIn(R); }
 }
-
-// called once every patio, doorstep and floor exists: no kerb where the paving simply carries on, and the village entrance stays open
-function buildCurbs() {
-  const g = new THREE.Group(); scene.add(g); const paved = (x, z) => PLATFORMS.some(p => Math.abs(x - p.cx) < p.hw && Math.abs(z - p.cz) < p.hd);
-  for (const [x, z, i, k] of curbs) { if ([1.7, 2.5, 3.2].some(r => paved(x + i * r, z + k * r))) continue; addBox(g, i ? 0.22 : 3, 0.17, i ? 3 : 0.22, 0xc3cfe0, x + i * 1.405, 0.08, z + k * 1.405, { cast: false }); }
+// paving, drawn last of all, when every path is known: each rank is cut out along the exact outline of the ranks above it, so nothing lies double
+function buildRoads() {
+  const S = 0.75, of = k => ROADS.filter(r => r.k === k), D = (L, h) => (x, z) => { let d = 9; for (const r of L) { const b = r.box; if (x < b[0] - 9 || x > b[2] + 9 || z < b[1] - 9 || z > b[3] + 9) continue; d = Math.min(d, lineD(x, z, r.pts) - (h || r.h)); } return d; };
+  const plaza = (x, z) => (plazaK(x, z) - 1) * PLAZA.rz, M = of('main'), ranks = [
+    { d: D(M, 2.7), L: M, y: 0.09, hex: 0x7f8ca4, tex: 'brick' }, { d: D(M, 2.95), L: M, y: 0.082, hex: 0x566178, tex: 'stone' }, { d: D(M), L: M, y: 0.075, hex: 0xaab5c6, tex: 'stone', kerb: 1 },
+    { d: D(of('street')), L: of('street'), y: 0.068, hex: 0x8996ae, tex: 'brick', kerb: 1 }, { d: D(of('lane')), L: of('lane'), y: 0.058, hex: 0xb3aaa0, tex: 'stone', bank: 1 }, { d: D(of('path')), L: of('path'), y: 0.048, hex: 0xbfb6a8, tex: 'stone' }];
+  const paved = (x, z) => PLATFORMS.some(p => Math.abs(x - p.cx) < p.hw + 0.1 && Math.abs(z - p.cz) < p.hd + 0.1), kerbP = [], bankP = [];
+  const over = [plaza]; for (const R of ranks) {
+    const P = [], U = [], seen = new Set(), up = over.slice(), top = (x, z) => up.reduce((m, f) => Math.min(m, f(x, z)), 9), y = (x, z) => terrainY(x, z) + R.y;
+    const clip = (poly, key, sg) => { const out = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], fa = a[key] * sg, fb = b[key] * sg; if (fa <= 0) out.push(a); if ((fa <= 0) !== (fb <= 0)) { const t = fa / (fa - fb), m = {}; for (const k in a) m[k] = a[k] + (b[k] - a[k]) * t; out.push(m); } } return out; };
+    for (const r of R.L) for (let i = Math.floor(r.box[0] / S); i <= r.box[2] / S; i++) for (let j = Math.floor(r.box[1] / S); j <= r.box[3] / S; j++) {
+      const key = i * 10000 + j; if (seen.has(key)) continue; seen.add(key); let q = [[0, 0], [0, 1], [1, 1], [1, 0]].map(([a, b]) => { const x = (i + a) * S, z = (j + b) * S; return { x, z, f: R.d(x, z), g: top(x, z) + 0.1 }; }); if (q.every(v => v.f > 0) || q.every(v => v.g < 0)) continue;
+      const edge = q.some(v => v.f > 0); q = clip(clip(q, 'f', 1), 'g', -1); if (q.length < 3) continue; for (let n = 1; n < q.length - 1; n++) for (const v of [q[0], q[n], q[n + 1]]) { P.push(v.x, y(v.x, v.z), v.z); U.push(v.x / 3, v.z / 3); }
+      if (edge && (R.kerb || R.bank)) for (let n = 0; n < q.length; n++) { const a = q[n], b = q[(n + 1) % q.length]; if (Math.abs(a.f) < 1e-6 && Math.abs(b.f) < 1e-6 && Math.hypot(a.x - b.x, a.z - b.z) > 0.01) (R.kerb ? kerbP : bankP).push([a, b, R]); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat(R.hex, { tex: R.tex })); m.receiveShadow = true; m.userData.noBake = true; m.raycast = NO_HIT; scene.add(m); over.push(R.d);
+  }
+  // a kerb along the streets, a low bank of shovelled snow behind it; open wherever something else carries on from the edge
+  const all = over.slice(), K = { P: [], C: [] }, stone = lin(0xc3cfe0), snow = lin(0xf1f6fd), grad = (f, x, z) => { const e = 0.05, gx = f(x + e, z) - f(x - e, z), gz = f(x, z + e) - f(x, z - e), l = Math.hypot(gx, gz) || 1; return [gx / l, gz / l]; };
+  const quad = (a, b, c, d, col) => { for (const v of [a, b, c, a, c, d]) { K.P.push(...v); K.C.push(col.r, col.g, col.b); } };
+  for (const [list, prof] of [[kerbP, [[0, 0.02], [0, 0.17], [0.2, 0.17], [0.24, 0.12], [0.5, 0.2], [0.85, 0.15], [1.25, -0.03]]], [bankP, [[-0.05, 0.02], [0.25, 0.14], [0.6, 0.12], [1.0, -0.03]]]]) for (const [a, b, R] of list) {
+    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, [nx, nz] = grad(R.d, mx, mz); let open = false; for (const o of [0.15, 0.6, 1.2]) for (const s of [-0.45, 0, 0.45]) { const x = mx + nx * o - nz * s, z = mz + nz * o + nx * s; if (all.some(f => f !== R.d && f(x, z) < 0) || paved(x, z)) open = true; } if (open) continue;
+    const na = grad(R.d, a.x, a.z), nb = grad(R.d, b.x, b.z), at = (v, n, [o, h]) => { const x = v.x + n[0] * o, z = v.z + n[1] * o; return [x, terrainY(x, z) + h, z]; }, fl = (b.x - a.x) * nz - (b.z - a.z) * nx > 0;
+    for (let i = 1; i < prof.length; i++) { const A = at(a, na, prof[i - 1]), B = at(b, nb, prof[i - 1]), C = at(b, nb, prof[i]), E = at(a, na, prof[i]), col = list === kerbP && i < 4 ? stone : snow; fl ? quad(A, B, C, E, col) : quad(B, A, E, C, col); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(K.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K.C, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })); m.receiveShadow = true; m.userData.noBake = true; m.raycast = NO_HIT; scene.add(m);
 }
 
 function buildLamp(x, z) {
@@ -114,7 +130,7 @@ function plantForest() {
   const SEG = COARSE ? 10 : 14, kinds = [0, 1, 2].map(v => {
     const S = new Sculpt(), rr = fixedRandom(70 + v * 13), greens = [[0x1b5535, 0x205f3c, 0x276d46, 0x2e7a50, 0x36885b], [0x1a4f3a, 0x1f5a43, 0x26694e, 0x2d775a, 0x348566], [0x24583a, 0x2a6540, 0x317449, 0x398352, 0x42915c]][v]; S.add(new THREE.CylinderGeometry(0.2, 0.34, 1.5, 7), 0x5b3b25, 0, 0.7, 0);
     [[1.75, 1.75, 1.75], [1.48, 1.65, 2.6], [1.18, 1.5, 3.4], [0.88, 1.35, 4.15], [0.56, 1.2, 4.85]].forEach(([rad, h, y], i) => { // each tier has drooping, uneven branches with snow lying on top
-      const tier = (R, H, dip, hex, yy) => { const g = new THREE.ConeGeometry(R, H, SEG, 1, true), P = g.attributes.position; for (let k = 0; k < P.count; k++) if (P.getY(k) < 0) { const o = k % 2 ? 1.06 : 0.84, j = 1 + (((k * 7 + i * 5 + v) % 5) - 2) * 0.03; P.setX(k, P.getX(k) * o * j); P.setZ(k, P.getZ(k) * o * j); P.setY(k, P.getY(k) - (k % 2 ? dip : 0)); } S.add(g, hex, 0, yy, 0, { ry: i * 0.7 + v }); };
+      const tier = (R, H, dip, hex, yy) => { const g = new THREE.ConeGeometry(R, H, SEG, 1, true), P = g.attributes.position; for (let c = SEG + 1; c < P.count; c++) { const k = c === 2 * SEG + 1 ? SEG + 1 : c, o = k % 2 ? 1.06 : 0.84, j = 1 + (((k * 7 + i * 5 + v) % 5) - 2) * 0.03; P.setXYZ(c, P.getX(c) * o * j, P.getY(c) - (k % 2 ? dip : 0), P.getZ(c) * o * j); } /* the ring's last point is its first one again: bent apart, every tree had a slit down its side */ S.add(g, hex, 0, yy, 0, { ry: i * 0.7 + v }); };
       tier(rad, h, 0.16, greens[i], y); tier(rad * 0.7, h * 0.62, 0.1, 0xf2f7fd, y + h * 0.235);
     }); return S.geo();
   });

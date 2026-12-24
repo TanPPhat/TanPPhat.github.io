@@ -91,7 +91,7 @@ Object.assign(ACTS, {
     for (const p of SEA_SPOTS.slice().sort(() => rnd() - 0.5).slice(0, 2)) { if (p.by) continue; p.by = n; n.booked.push(p); n.status = 'coi tàu ngoài bến ⚓'; if (!(yield* walk(n, p))) { unbook(n, p); continue; } if (rnd() < 0.6) say(n, voice(n, 'sea'), 3); yield* hold(n, between(16, 28), 'gaze', { at: front(p) }); unbook(n, p); } return true;
   } }
 });
-Object.assign(PLACE, { train: [0, 110], sea: [-116, 58], conduct: [4, 106], harbour: [-96, 56], ferry: [-130, 50], fair: [46, 75] }); Object.assign(NEED, { train: 'out', sea: 'out', ferry: 'out', fair: 'out' });
+Object.assign(PLACE, { train: [12, 109], sea: [-116, 58], conduct: [4, 106], harbour: [-96, 56], ferry: [-130, 50], fair: [46, 75] }); Object.assign(NEED, { train: 'out', sea: 'out', ferry: 'out', fair: 'out' });
 for (const [r, train, sea] of [['butler', 1.4, 0.6], ['gamer', 2, 0.5], ['fisher', 1.6, 3], ['student', 2.8, 1.4], ['keeper', 1.1, 0.6], ['athlete', 1.9, 1], ['postman', 2.1, 0.8], ['guest', 4, 2.4]]) Object.assign(ROLES[r], { train, sea, ferry: sea * 0.8, fair: train * 1.25 });
 Object.assign(ROLES, { station: { conduct: 14, eat: 2, cocoa: 1, bonfire: 0.8, bench: 1, nap: 0.8, sea: 0.6 }, captain: { harbour: 9, sea: 2, train: 1.4, eat: 2, bonfire: 1.2, cocoa: 1, fish: 1, innfire: 1, nap: 0.8 } });
 CAST.push(

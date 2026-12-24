@@ -154,11 +154,34 @@ function steer(a, dir, v) {
   return bc > 3.4 ? { dir, v: 0 } : best; // boxed in: wait a moment
 }
 
+// ---- the one house with stairs. deck: 0 on the ground, 1 on the stairs, 2 upstairs
+const deckY = a => a.deck === 2 ? LOFT.y1 : lerp(LOFT.y1, LOFT.y0, clamp((LOFT.local(a.x, a.z)[1] - LOFT.zt) / (LOFT.zf - LOFT.zt), 0, 1));
+function climb(a, x, z, high) {
+  const [u0, v0] = LOFT.local(a.x, a.z), [u, v] = LOFT.local(x, z), m = BODY_R, on = u0 > LOFT.x0 + 0.05 && u0 < LOFT.x1 - 0.05;
+  if (!a.deck) { if (on && v0 >= LOFT.zf - 0.1 && v < v0 - 1e-4 && v < LOFT.zf + m + 0.06) a.deck = 1; else return resolveSolids(x, z, m, high); }
+  if (a.deck === 2) { if (on && v > LOFT.zt && v > v0) a.deck = 1; else { const p = resolveSolids(x, z, m, 0, LOFT.solids), q = LOFT.local(p.x, p.z); if (q[1] > LOFT.zt && q[0] < LOFT.x1 + 0.1) return LOFT.world(q[0], LOFT.zt); return p; } }
+  if (v > LOFT.zf + m + 0.08) { a.deck = 0; a.floor = null; } else if (v < LOFT.zt - 0.02) a.deck = 2; return LOFT.world(clamp(u, LOFT.x0 + m, LOFT.x1 - m), v);
+}
+function loftPath(ax, az, g) { // upstairs: from doorway to doorway, whatever can be seen from where
+  const N = [{ x: ax, z: az }, ...LOFT.nodes, g], see = (a, b) => { const n = Math.ceil(dist2D(a, b) / 0.2); for (let i = 1; i < n; i++) { const x = lerp(a.x, b.x, i / n), z = lerp(a.z, b.z, i / n), p = resolveSolids(x, z, BODY_R - 0.05, 0, LOFT.solids); if (Math.hypot(p.x - x, p.z - z) > 0.01) return false; } return true; }, D = N.map(() => 1e9), P = [], done = new Set(); D[0] = 0;
+  for (;;) { let c = -1; N.forEach((_, i) => { if (!done.has(i) && D[i] < 1e9 && (c < 0 || D[i] < D[c])) c = i; }); if (c < 0) return null; if (c === N.length - 1) break; done.add(c); N.forEach((q, i) => { const d = D[c] + dist2D(N[c], q); if (!done.has(i) && d < D[i] && see(N[c], q)) { D[i] = d; P[i] = c; } }); }
+  const out = []; for (let i = N.length - 1; i > 0; i = P[i]) out.unshift(N[i]); return out;
+}
+function goLoft(a, x, z, speed) { // to a place upstairs, from upstairs or from the foot of the stairs
+  const p = resolveSolids(x, z, BODY_R + 0.02, 0, LOFT.solids), way = a.deck === 2 ? loftPath(a.x, a.z, p) : loftPath(LOFT.top.x, LOFT.top.z, p); if (!way) return false; a.nav = { goal: p, path: [p], i: 0, speed, best: 1e9, idle: 0, tries: 0, look: 9, failed: false, up: true, way: a.deck === 2 ? way : [LOFT.top, ...way] }; return true;
+}
+function loftStep(a, nav, dt) { // one step along such a way; anything downstairs begins with the stairs
+  if (!nav.way) { const top = LOFT.nodes[0], w = a.deck === 2 ? loftPath(a.x, a.z, { x: top.x, z: top.z }) || [top] : []; nav.way = [...w, LOFT.foot]; }
+  while (nav.way.length && dist2D(a, nav.way[0]) < (nav.way.length > 1 ? 0.3 : 0.14)) nav.way.shift(); if (!nav.way.length) { if (nav.up) a.nav = null; return null; }
+  nav.idle = a.sp < 0.2 ? nav.idle + dt : 0; if (nav.idle > 2) { a.nav = null; return null; } const w = nav.way[0], d = dist2D(a, w), v = Math.min(nav.speed, 4, d / Math.max(dt, 0.001), nav.way.length > 1 ? 9 : 0.8 + d * 3); return [(w.x - a.x) / d * v, (w.z - a.z) / d * v];
+}
 function walkActor(a, dt) {
+  if (a.deck) { if (!LOFT.inside(a.x, a.z) || a.ride || a.fly) { a.deck = 0; if (!a.ride) a.floor = null; } else a.floor = deckY(a); }
   if (a.anchored) { const m = Math.hypot(a.x - (a.px || a.x), a.z - (a.pz || a.z)); a.walked = m; a.sp = damp(a.sp, dt > 0 ? m / dt : 0, 14, dt); a.px = a.x; a.pz = a.z; a.vx = a.vz = 0; return; }
   a.px = a.pz = 0; const nav = a.chat ? null : a.nav; let tvx = 0, tvz = 0;
-  if (nav) {
-    let w = nav.path[nav.i]; while (nav.i < nav.path.length - 1 && dist2D(a, w) < 0.3) w = nav.path[++nav.i];
+  if (nav && (a.deck || nav.up)) { const s = loftStep(a, nav, dt); if (s) [tvx, tvz] = s; }
+  else if (nav) {
+    if (nav.way) { nav.way = null; replan(a); } let w = nav.path[nav.i]; while (nav.i < nav.path.length - 1 && dist2D(a, w) < 0.3) w = nav.path[++nav.i];
     const last = nav.i === nav.path.length - 1, d = dist2D(a, w);
     if (last && d < 0.12) { a.nav = null; }
     else {
@@ -181,9 +204,9 @@ function walkActor(a, dt) {
   }
   if (a.drive) { tvx = a.drive.x; tvz = a.drive.z; } // keyboard
   const grip = a.grip || 11, slip = a.slip; a.slip = false; if (!slip) { a.vx = damp(a.vx, tvx, grip, dt); a.vz = damp(a.vz, tvz, grip, dt); } if (Math.abs(a.vx) + Math.abs(a.vz) < 0.02) a.vx = a.vz = 0;
-  const high = a.fly ? a.h - groundY(a.x, a.z) : 0, p = resolveSolids(a.x + a.vx * dt, a.z + a.vz * dt, BODY_R, high); if (RAMPS.length && a.x > 60 && Math.max(0, rampAt(p.x + Math.sign(a.vx) * 0.34, p.z + Math.sign(a.vz) * 0.34)) - Math.max(0, rampAt(a.x, a.z)) - high > 0.46) { p.x = a.x; p.z = a.z; } // the back and the sides of a ramp are a wall
+  const high = a.fly ? a.h - groundY(a.x, a.z) : 0, p = a.isPlayer && !a.fly && LOFT.inside(a.x, a.z) ? climb(a, a.x + a.vx * dt, a.z + a.vz * dt, high) : resolveSolids(a.x + a.vx * dt, a.z + a.vz * dt, BODY_R, high); if (RAMPS.length && a.x > 60 && Math.max(0, rampAt(p.x + Math.sign(a.vx) * 0.34, p.z + Math.sign(a.vz) * 0.34)) - Math.max(0, rampAt(a.x, a.z)) - high > 0.46) { p.x = a.x; p.z = a.z; } // the back and the sides of a ramp are a wall
   if (KICKS.length && a.z < -20 && a.x > 40 && kickAt(p.x + Math.sign(a.vx) * 0.3, p.z + Math.sign(a.vz) * 0.3) - kickAt(a.x, a.z) - high > 0.5) { p.x = a.x; p.z = a.z; }
-   if (!a.fly || a.h < 6) keepOffLine(a, p, dt); if (steep[keyAt(p.x, p.z)] && !steep[keyAt(a.x, a.z)]) { if (!steep[keyAt(p.x, a.z)]) p.z = a.z; else { p.x = a.x; if (steep[keyAt(a.x, p.z)]) p.z = a.z; } } // nobody walks up a cliff
+   if (!a.fly || a.h < 6) keepOffLine(a, p, dt); if (!a.deck && steep[keyAt(p.x, p.z)] && !steep[keyAt(a.x, a.z)]) { if (!steep[keyAt(p.x, a.z)]) p.z = a.z; else { p.x = a.x; if (steep[keyAt(a.x, p.z)]) p.z = a.z; } } // nobody walks up a cliff
   const mx = p.x - a.x, mz = p.z - a.z, moved = Math.hypot(mx, mz); a.x = p.x; a.z = p.z;
   a.sp = damp(a.sp, dt > 0 ? moved / dt : 0, 14, dt); a.walked = a.aim !== undefined && mx * Math.sin(a.yaw) + mz * Math.cos(a.yaw) < -moved * 0.3 ? -moved : moved; // stepping backwards
   if (slip) { // on skates speed carries on, except into something solid
@@ -195,7 +218,7 @@ function replan(a) { const p = findPath(a.x, a.z, a.nav.goal, still(a)); if (p) 
 
 function separate() {
   for (let i = 0; i < actors.length; i++) for (let k = i + 1; k < actors.length; k++) {
-    const a = actors[i], b = actors[k]; if ((a.anchored && b.anchored) || Math.abs(a.x - b.x) > 0.8 || Math.abs(a.z - b.z) > 0.8) continue;
+    const a = actors[i], b = actors[k]; if ((a.anchored && b.anchored) || (a.deck || 0) !== (b.deck || 0) || Math.abs(a.x - b.x) > 0.8 || Math.abs(a.z - b.z) > 0.8) continue;
     const room = girth(a) + girth(b); let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d >= room) continue; if (d < 0.01) { dx = 1; dz = 0; d = 1; }
     const wt = (o, by) => o.anchored ? 0 : (moving(o) ? 1 : pushy(by) ? 1.2 : 0.12), wa = wt(a, b), wb = wt(b, a), push = (room - Math.min(d, room)) / (wa + wb || 1);
     if (wa) { const p = resolveSolids(a.x - dx / d * push * wa, a.z - dz / d * push * wa, BODY_R); a.x = p.x; a.z = p.z; }

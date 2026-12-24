@@ -36,22 +36,22 @@ const ZONES = {
     channels: ['#quầy-nhận-phòng', '#nội-quy-mùa-đông', '#nhật-ký-automod', '#sổ-trực-đêm', '#sổ-ân-nhân']
   },
   cocoa: {
-    name: 'Sảnh Cacao Ấm & Hòm Thư Noel', x: -36, z: 9, camDist: 30,
+    name: 'Sảnh Cacao Ấm & Hòm Thư Noel', x: -38, z: 9, camDist: 30,
     desc: 'Khách xếp hàng, gọi món, chờ Barista pha rồi mới bưng ly ra bàn. Uống xong người thì tự bỏ ly vào thùng, người thì để lại cho Nhân Viên Dọn.',
     channels: ['#sảnh-cacao-ấm', '#hòm-thư-noel']
   },
   vinyl: {
-    name: 'Gác Đĩa Than & Kệ Link Trò Chơi', x: -20, z: -18, camDist: 28,
+    name: 'Gác Đĩa Than & Kệ Link Trò Chơi', x: -22, z: -19, camDist: 28,
     desc: 'Lựa đĩa trong thùng, đặt lên mâm rồi đeo tai nghe nghe thử. Phía sau có phòng nghe và phòng thu, bên cạnh là mái che 3 máy arcade. Bấm nút bên dưới để đổi nhạc nền.',
     channels: ['#gác-đĩa-than', '#kệ-link-trò-chơi'], hasMusicPicker: true
   },
   library: {
-    name: 'Thư Viện — Library', x: -54, z: -12, camDist: 26,
+    name: 'Thư Viện — Library', x: -55, z: -12, camDist: 26,
     desc: 'Lấy sách từ kệ, ngồi bàn đèn xanh học tiếng Đức, đọc xong cất lại đúng kệ. Phía sau kệ là phòng tự học và kho sách quý.',
     channels: ['#học-tiếng-đức', 'Library']
   },
   factory: {
-    name: 'Xưởng Rùa Noel', x: -3, z: -41, camDist: 30,
+    name: 'Xưởng Rùa Noel', x: -3, z: -43, camDist: 30,
     desc: 'Rùa-Bot vác gỗ từ bãi vào xưởng, cưa, đóng hộp quà rồi chất lên xe trượt trước cửa. Phía sau là kho quà và phòng sơn. Người Gửi Thư chở quà ra cây thông.',
     channels: ['#xưởng-rùa-noel', '#bản-tin-quản-gia']
   },
@@ -86,22 +86,22 @@ const ZONES = {
     channels: ['Bến Cảng', 'Ga Biển', 'Hải Đăng']
   },
   afk: {
-    name: 'Nhà Trọ AFK', x: -13.5, z: 65, camDist: 28,
+    name: 'Nhà Trọ AFK', x: -12, z: 58.5, camDist: 28,
     desc: 'Khu khách của làng, sáu phòng riêng, sảnh có lò sưởi. Chủ trọ là Tín, lâu lâu xuống quầy thu tiền. Phòng 4 giảm nửa giá, lý do thì hỏi Tín.',
     channels: ['Phòng Ngủ (AFK)', 'Phòng Kín Nửa Đêm']
   },
   clock: {
-    name: 'Tháp Đồng Hồ & Nhà Ăn Làng', x: 9, z: -16, camDist: 38, pitch: 0.2,
+    name: 'Tháp Đồng Hồ & Nhà Ăn Làng', x: 10.5, z: -17, camDist: 38, pitch: 0.2,
     desc: 'Tháp đồng hồ kiểu Anh chạy đúng giờ máy của bạn, mỗi 15 phút ngân một khúc, tròn giờ thì đổ chuông. Bên cạnh là Nhà Ăn: đói thì vào lấy khay, ngồi bàn dài ăn cùng nhau.',
     channels: ['Tháp Đồng Hồ', 'Nhà Ăn Làng']
   },
   market: {
-    name: 'Chợ Giáng Sinh', x: 31, z: -9, camDist: 26,
+    name: 'Chợ Giáng Sinh', x: 34, z: -9, camDist: 26,
     desc: 'Hai quầy hạt dẻ, bánh gừng, súp nóng và xúc xích. Mua xong ngồi bàn gỗ ngoài trời, vụn bánh thì chim sẻ lo.',
     channels: ['Chợ Giáng Sinh']
   },
   family: {
-    name: 'Nhà Ông Bà', x: -65, z: 51, camDist: 27,
+    name: 'Nhà Ông Bà', x: -65, z: 50, camDist: 27,
     desc: 'Gia đình bảy người từ em bé tới ông bà. Ban ngày mỗi người một việc, tới bữa thì cả nhà quây quần quanh gà tây rồi mở quà bên cây thông.',
     channels: ['Tiệc Gà Tây', 'Góc Mở Quà']
   },
@@ -190,9 +190,8 @@ const iceAt = (x, z) => inRun(x, z) || isOnLake(x, z) && (rampAt(x, z) >= 0 || g
 
 const PLATFORMS = []; // raised floors: {cx, cz, hw, hd, y}
 function addPlatform(cx, cz, w, d, y) { PLATFORMS.push({ cx, cz, hw: w / 2, hd: d / 2, y }); }
-const ROAD_TILE = 3, roadSet = new Set();
-const roadKey = (x, z) => Math.round(x / ROAD_TILE) + ',' + Math.round(z / ROAD_TILE);
-const onRoad = (x, z) => roadSet.has(roadKey(x, z));
+const PAVE_N = Math.ceil(WORLD.size * 2), PAVE = new Uint8Array(PAVE_N * PAVE_N), paveIx = (x, z) => Math.floor((x - WORLD.x0) * 2) + PAVE_N * Math.floor((z - WORLD.z0) * 2); // half-metre squares of the ground that are paved
+const paveAt = (x, z) => { if (x > WORLD.x0 && z > WORLD.z0 && x < WORLD.x0 + WORLD.size && z < WORLD.z0 + WORLD.size) PAVE[paveIx(x, z)] = 1; }, onRoad = (x, z) => x > WORLD.x0 && z > WORLD.z0 && x < WORLD.x0 + WORLD.size && z < WORLD.z0 + WORLD.size && PAVE[paveIx(x, z)] === 1;
 const plazaK = (x, z) => Math.hypot((x - PLAZA.x) / PLAZA.rx, (z - PLAZA.z) / PLAZA.rz), onPlaza = (x, z) => plazaK(x, z) < 1;
 // a snow ramp on the ski hill: how much it adds to the ground
 function kickAt(x, z) { if (x < 40 || z > -20) return 0; for (const k of KICKS) { const u = (x - k.x) * k.dx + (z - k.z) * k.dz, v = (x - k.x) * k.dz - (z - k.z) * k.dx; if (u >= 0 && u <= k.len && Math.abs(v) <= k.w / 2) return k.h * Math.pow(u / k.len, 1.7); } return 0; }
@@ -201,7 +200,7 @@ function kickAt(x, z) { if (x < 40 || z > -20) return 0; for (const k of KICKS) 
 function groundY(x, z) {
   let y = terrainY(x, z) + kickAt(x, z);
   if (isOnLake(x, z)) y = LAKE.y + Math.max(0, rampAt(x, z));
-  if (onRoad(x, z)) y += 0.09; else if (onPlaza(x, z)) y += 0.07; else if (z < -48) { const t = trailAt(x, z); if (t && t.d < 1.5) y += 0.05; }
+  if (onRoad(x, z)) y += 0.075; else if (onPlaza(x, z)) y += 0.07; else if (z < -48) { const t = trailAt(x, z); if (t && t.d < 1.5) y += 0.05; }
   for (const p of PLATFORMS) if (x > p.cx - p.hw && x < p.cx + p.hw && z > p.cz - p.hd && z < p.cz + p.hd && p.y > y) y = p.y;
   return y;
 }
@@ -444,10 +443,10 @@ function segClear(ax, az, bx, bz, r) {
   for (let i = 0; i <= n; i++) if (clearance(ax + dx * i / n, az + dz * i / n) < r) return false;
   return true;
 }
-function resolveSolids(x, z, r, over = 0) { // over: how high above the ground, somebody in the air clears low things. soft: ramps, only paths go around them
+function resolveSolids(x, z, r, over = 0, L = null) { // over: how high above the ground, somebody in the air clears low things. soft: ramps, only paths go around them
   for (let pass = 0; pass < 4; pass++) {
     let hit = false;
-    for (const s of solidsNear(x, z)) {
+    for (const s of L || solidsNear(x, z)) {
       if (s.soft || s.low && over > s.low - 0.2) continue;
       if (s.r) {
         const t = s.seg ? segX(s, x, z) : 0, qx = s.x + (s.seg ? s.ex * t : 0), qz = s.z + (s.seg ? s.ez * t : 0), dx = x - qx, dz = z - qz, d = Math.hypot(dx, dz), m = s.r + r;

@@ -4,7 +4,7 @@
 //      follow: from above, behind you or whoever you picked   third: right behind your shoulder
 //      first: through your own eyes                           free: the camera flies, your figure stays where it is
 // =========================================================
-const cam = { mode: 'follow', yaw: 0.03, pitch: -0.05, dist: 40, wantDist: 29, clip: 1, reach: 9, tween: null, touched: -99, at: new THREE.Vector3(-1, 2, 12), want: new THREE.Vector3(-1, 2, 12), follow: null, lift: 0, indoor: false, far: 18, locked: false, noLock: false, hug: false };
+const cam = { mode: 'follow', yaw: 0.03, pitch: -0.05, dist: 23, wantDist: 20.5, clip: 1, reach: 9, tween: null, touched: -99, at: new THREE.Vector3(-1, 2, 12), want: new THREE.Vector3(-1, 2, 12), follow: null, lift: 0, indoor: false, far: 18, locked: false, noLock: false, hug: false };
 const VIEWS = { follow: ['🎥', 'Theo dõi', 'Theo dõi: camera đi theo nhân vật, kéo để xoay, lăn chuột để phóng'], third: ['🧍', 'Góc thứ 3', 'Góc thứ 3: đi ngay sau lưng nhân vật'], first: ['👀', 'Góc thứ 1', 'Góc thứ 1: nhìn bằng mắt nhân vật'], free: ['🕊️', 'Tự do', 'Tự do: WASD bay camera khắp làng, Shift bay nhanh, kéo để xoay'] };
 const upClose = () => cam.mode === 'first' || cam.mode === 'third', eyes = { value: 0 }, stick = { x: 0, y: 0, on: false };
 function setView(v, tell = true) {
@@ -92,12 +92,13 @@ let gloom = 0; function tubeCamera(dt) {
   tubeP.set(p.x, y, p.z); lookV.set(p.x + Math.sin(a) * 10, y - Math.tan(tilt) * 10 - 0.6, p.z + Math.cos(a) * 10); tubeM.lookAt(tubeP, lookV, camera.up); tubeQ.setFromRotationMatrix(tubeM); camera.position.lerp(tubeP, k); camera.quaternion.slerp(tubeQ, k); eyes.value = 0;
 }
 // how far the camera may sit behind the head before a wall, a ceiling or the snow is in the way
-const houseAt = (x, z, m) => ROOFS.find(r => r.ceil && x > r.x0 + m && x < r.x1 - m && z > r.z0 + m && z < r.z1 - m);
+const houseAt = (x, z, m, y) => ROOFS.find(r => r.ceil && !(r.low && !r.loft && y > r.ceil) && x > r.x0 + m && x < r.x1 - m && z > r.z0 + m && z < r.z1 - m);
 const pastShip = (x, y, z, dx, dy, dz) => { const g = BOATS[5].g, s0 = Math.sin(g.rotation.y), c0 = Math.cos(g.rotation.y); for (let s = 1; s < 20; s += 0.5) { const u = x + dx * s - g.position.x, w = z + dz * s - g.position.z; if (Math.abs(u * s0 + w * c0) < 28 && Math.abs(u * c0 - w * s0) < 5.4 && y + dy * s < 16) return s - 0.8; } return 20; }; // the ferry sails close to the big ship
-function openWay(x, y, z, dx, dy, dz, len) {
-  const H = houseAt(x, z, 0.2); for (let s = 0.15; s <= len; s += 0.12) {
-    const px = x + dx * s, py = y + dy * s, pz = z + dz * s; if (py < terrainY(px, pz) + 0.3) return s - 0.15;
-    if (H) { if (px < H.x0 + 0.62 || px > H.x1 - 0.62 || pz < H.z0 + 0.62 || pz > H.z1 - 0.62 || py > H.ceil) return s - 0.2; if (py < H.floor + 3.4) for (const q of solidsNear(px, pz)) if (q.tag === 'room-wall' && Math.abs(px - q.x) < q.hw + 0.12 && Math.abs(pz - q.z) < q.hd + 0.12) return s - 0.2; }
+const roomCap = (x, y, z) => { const H = houseAt(x, z, 0.2, y), D = H && H.loft; return !H ? 1e9 : (D ? y > D.y1 || D.hole(x, z) ? D.ceil : D.y1 - 0.2 : H.ceil) - 0.16; }; // under a ceiling the camera slides back along it instead of coming closer
+function openWay(x, y, z, dx, dy, dz, len, cap = 1e9) {
+  const H = houseAt(x, z, 0.2, y), D = H && H.loft; for (let s = 0.15; s <= len; s += 0.12) {
+    const px = x + dx * s, py = Math.min(y + dy * s, cap), pz = z + dz * s; if (py < terrainY(px, pz) + 0.3) return s - 0.15;
+    if (H) { if (px < H.x0 + 0.62 || px > H.x1 - 0.62 || pz < H.z0 + 0.62 || pz > H.z1 - 0.62 || py > (D ? D.ceil : H.ceil)) return s - 0.2; const hi = D && py > D.y1; if (D && py > D.y1 - 0.24 && py < D.y1 + 0.25 && !D.hole(px, pz)) return s - 0.2; if (py < H.floor + 3.4 || hi) for (const q of hi ? D.solids : solidsNear(px, pz)) if (q.tag === 'room-wall' && Math.abs(px - q.x) < q.hw + 0.12 && Math.abs(pz - q.z) < q.hd + 0.12) return s - 0.2; }
     else { const h = houseAt(px, pz, -0.1); if (h && py < h.top) return s - 0.2; if (py < terrainY(px, pz) + 6.4) for (const q of solidsNear(px, pz)) if ((q.tag === 'pillar' || q.tag === 'pillar934') && Math.abs(px - q.x) < 1.25 && Math.abs(pz - q.z) < 1.25) return s - 0.25; }
   } return len;
 }
@@ -114,14 +115,14 @@ function closeCamera(dt) {
   const skull = n.hoof && n.deer ? n.deer.rig.head : n.rig.head; skull.updateWorldMatrix(true, false); eyeV.set(0, n.hoof ? 0.62 : 0.21, n.hoof ? 0 : 0.04).applyMatrix4(skull.matrixWorld).sub(root); if (relV.distanceTo(eyeV) > 2.5) relV.copy(eyeV); relV.lerp(eyeV, 1 - Math.exp(-13 * dt));
   const riding = n.aloft || !!n.ride && !n.ride.out, dark = false; cam.dist = damp(cam.dist, first ? 0 : riding ? Math.max(n.aloft ? 11 : 8.5, Math.min(cam.wantDist, 14)) : clamp(cam.wantDist, 2.2, 9) * (camera.aspect < 0.8 ? 1.35 : 1), cam.dist > 9 ? 5 : 8, dt); if (first && cam.dist < 0.05) cam.dist = 0;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), hx = root.x + relV.x, hy = root.y + relV.y, hz = root.z + relV.z, tx = sy * cp, tz = cy * cp;
-  let ox = 0, oy = 0; const slim = clamp(camera.aspect, 0.35, 1), side = Math.min(1, cam.dist / 3) * 0.7 * slim * slim; if (side > 0.02 && !riding) ox = Math.min(side, openWay(hx, hy, hz, cy, 0, -sy, side + 0.2)); oy = Math.min(1, cam.dist / 3) * 0.55; const bx = hx + cy * ox, bz = hz - sy * ox, by = hy + oy;
-  const free = dark ? 0 : riding ? n.ride && n.ride.car === 5 ? pastShip(bx, by, bz, tx, sp, tz) : 20 : cam.dist > 0.1 ? openWay(bx, by, bz, tx, sp, tz, cam.dist) : 9; cam.reach = free < cam.reach ? free : damp(cam.reach, free, 4, dt); const D = Math.max(0, Math.min(cam.dist, cam.reach)), inHead = D < 0.75, fwd = inHead ? 0.17 * (1 - D / 0.75) : 0;
-  eyes.value = inHead ? 1 : 0; cam.hug = false; camera.position.set(bx + tx * D - sy * fwd, Math.max(by + sp * D, dark ? -9 : terrainY(bx + tx * D, bz + tz * D) + 0.25), bz + tz * D - cy * fwd);
-  lookV.set(camera.position.x - tx * 10, camera.position.y - sp * 10, camera.position.z - tz * 10); camera.lookAt(lookV); cam.at.set(root.x, root.y + 1.5, root.z); cam.want.copy(cam.at); cam.clip = 1; cam.lift = 0;
+  let ox = 0, oy = 0; const slim = clamp(camera.aspect, 0.35, 1), side = Math.min(1, cam.dist / 3) * 0.7 * slim * slim; if (side > 0.02 && !riding) ox = Math.min(side, openWay(hx, hy, hz, cy, 0, -sy, side + 0.2)); oy = Math.min(1, cam.dist / 3) * 0.55; const bx = hx + cy * ox, bz = hz - sy * ox, cap = riding ? 1e9 : roomCap(hx, hy, hz), by = Math.min(hy + oy, cap);
+  const free = dark ? 0 : riding ? n.ride && n.ride.car === 5 ? pastShip(bx, by, bz, tx, sp, tz) : 20 : cam.dist > 0.1 ? openWay(bx, by, bz, tx, sp, tz, cam.dist, cap) : 9; cam.reach = free < cam.reach ? free : damp(cam.reach, free, 4, dt); const D = Math.max(0, Math.min(cam.dist, cam.reach)), inHead = D < 0.75, fwd = inHead ? 0.17 * (1 - D / 0.75) : 0;
+  eyes.value = inHead ? 1 : 0; cam.hug = false; camera.position.set(bx + tx * D - sy * fwd, Math.max(Math.min(by + sp * D, cap), dark ? -9 : terrainY(bx + tx * D, bz + tz * D) + 0.25), bz + tz * D - cy * fwd);
+  lookV.set(camera.position.x - tx * 10, camera.position.y - sp * 10, camera.position.z - tz * 10); if (by + sp * D > cap && D > 0.75) lookV.set(bx, by - 0.12, bz); camera.lookAt(lookV); cam.at.set(root.x, root.y + 1.5, root.z); cam.want.copy(cam.at); cam.clip = 1; cam.lift = 0;
 }
 // the wearer's own head is left out of the picture while the camera sits inside it; the shadow keeps it
 function wearEyes(rig) {
   const m = boneMat.clone(), b = rig.body.skeleton.bones, H = b.indexOf(rig.head), E = b.indexOf(rig.eyes);
-  m.onBeforeCompile = sh => { sh.uniforms.inHead = eyes; sh.vertexShader = 'varying float vHead;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvHead = (abs(skinIndex.x - ${H}.0) < 0.5 || abs(skinIndex.x - ${E}.0) < 0.5) ? 1.0 : 0.0;`); sh.fragmentShader = 'uniform float inHead;\nvarying float vHead;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\nif (inHead > 0.5 && vHead > 0.5) discard;'); };
+  m.onBeforeCompile = sh => { boneMat.onBeforeCompile(sh); sh.uniforms.inHead = eyes; sh.vertexShader = 'varying float vHead;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvHead = (abs(skinIndex.x - ${H}.0) < 0.5 || abs(skinIndex.x - ${E}.0) < 0.5) ? 1.0 : 0.0;`); sh.fragmentShader = 'uniform float inHead;\nvarying float vHead;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\nif (inHead > 0.5 && vHead > 0.5) discard;'); };
   rig.body.material = m;
 }

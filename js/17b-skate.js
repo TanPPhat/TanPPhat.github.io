@@ -23,7 +23,7 @@ function flight(a, dt) {
   }
   if (a.twirl > 0) { const d = Math.min(a.twirl, dt * TAU / 0.6); a.twirl -= d; a.yaw += d; }
 }
-function jump(a, v) { if (a.fly) return false; a.h = groundY(a.x, a.z); a.up = Math.max(0, a.up || 0) * 0.6 + v; a.fly = true; a.air = 0; a.twirl = 0; a.from = { x: a.x, z: a.z }; return true; }
+function jump(a, v) { if (a.fly || a.deck) return false; a.h = groundY(a.x, a.z); a.up = Math.max(0, a.up || 0) * 0.6 + v; a.fly = true; a.air = 0; a.twirl = 0; a.from = { x: a.x, z: a.z }; return true; }
 // Skates on ice and skis on snow: push off, coast a long way, lean into the turns, gather speed downhill. Uphill you herring-bone, slowly.
 // (wx, wz): the way the visitor wants to go, length one, or nothing
 function glideOn(a, dt, wx, wz) {

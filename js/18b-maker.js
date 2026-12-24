@@ -30,14 +30,15 @@ function restyle(a, coat, look) {
 const KEEP = !DEBUG || new URLSearchParams(location.search).has('save');
 const recall = k => { if (!KEEP) return null; try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, remember = (k, v) => { if (KEEP) try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window */ } };
 const me = { tok: '', made: false, back: false }, HELD_ON = ['none', 'skates', 'skis', 'skisCarry', 'lantern', 'candle', 'book', 'trolley', 'trolleyFull', 'suitcase', ...Object.keys(KEEPSAKES)];
+const MAP = 'v9'; // raise it when houses move: a place kept from an older map may lie inside a wall today
 function saveMe() { remember('lang.ban', { n: net.name, c: net.coat, k: net.look, id: me.tok, made: me.made ? 1 : 0, s: me.santa ? 1 : 0 }); }
 let keptAt = 0;
 function keepPlace(now = false) { // every few seconds, and when the page goes away
   const t = performance.now(); if (!KEEP || !now && t - keptAt < 4000 || maker.on && !me.made) return; keptAt = t; const n = player, s = n.seat && n.seat.ap ? n.seat.ap : n, g = GOODS[n.gear] || HELD_ON.includes(n.gear) ? n.gear : 'none';
-  remember('lang.cho', { v: WORLD.size, x: r2(s.x), z: r2(s.z), y: r2(wrapAngle(n.yaw)), g, l: Math.round(play.left || 0), f: play.fish || 0, h: n.hoof ? 1 : 0, t: Date.now(), ...(net.on ? { p: net.room } : {}) });
+  remember('lang.cho', { v: MAP, x: r2(s.x), z: r2(s.z), y: r2(wrapAngle(n.yaw)), g, l: Math.round(play.left || 0), f: play.fish || 0, h: n.hoof ? 1 : 0, t: Date.now(), ...(net.on ? { p: net.room } : {}) });
 }
 function comeBack() { // put the visitor where they stood last time, with the same thing in hand
-  const s = recall('lang.cho'); if (!s || typeof s !== 'object' || s.v !== WORLD.size || Date.now() - s.t > 14 * 864e5) return; if (s.h === 1) turnDeer(true, false); const x = numb(s.x, WORLD.x0, WX1, NaN), z = numb(s.z, WORLD.z0, WZ1, NaN); if (!isFinite(x + z)) return; const g = snapGoal(x, z); if (!g || Math.hypot(g.x - x, g.z - z) > 4) return;
+  const s = recall('lang.cho'); if (!s || typeof s !== 'object' || s.v !== MAP || Date.now() - s.t > 14 * 864e5) return; if (s.h === 1) turnDeer(true, false); const x = numb(s.x, WORLD.x0, WX1, NaN), z = numb(s.z, WORLD.z0, WZ1, NaN); if (!isFinite(x + z)) return; const g = snapGoal(x, z); if (!g || Math.hypot(g.x - x, g.z - z) > 4) return;
   Object.assign(player, { x: g.x, z: g.z, yaw: numb(s.y, -7, 7), y: undefined }); if (!player.hoof && typeof s.g === 'string' && (has(GOODS, s.g) || HELD_ON.includes(s.g)) && has(PROPS, s.g)) { setGear(player, s.g); if (GOODS[s.g]) play.left = numb(s.l, 3, 200, GOODS[s.g].s); } play.fish = numb(s.f, 0, 9999) | 0; me.back = true;
   if (Math.hypot(g.x + 0.6, g.z - 16.6) > 3) { cam.yaw = player.yaw + Math.PI; cam.pitch = 0.34; cam.touched = 0.01; cam.at.set(g.x, groundY(g.x, g.z) + 1.5, g.z); cam.want.copy(cam.at); }
 }

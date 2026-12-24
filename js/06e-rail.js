@@ -61,18 +61,18 @@ function trolleyShape(S = new Sculpt()) { // a luggage trolley, handle at -z
 
 // ---- suitcases stand ready in two hallways: at the family's and at the inn
 const caseShape = (S, x, y, z, c, yaw = 0) => S.box(0.17, 0.44, 0.6, c, x, y, z, 0.04, { ry: yaw }).box(0.18, 0.45, 0.06, 0xd8a94a, x + Math.sin(yaw) * 0.17, y, z + Math.cos(yaw) * 0.17, 0.01, { ry: yaw }).box(0.18, 0.45, 0.06, 0xd8a94a, x - Math.sin(yaw) * 0.17, y, z - Math.cos(yaw) * 0.17, 0.01, { ry: yaw }).box(0.05, 0.05, 0.2, 0x3a2414, x, y + 0.25, z, 0.02, { ry: yaw }), CASES = [];
-[[FAM.x + 5.15, FAM.z - 2.45, FAM.x + 3.8, FAM.z - 2.3, HOUSES.home], [INN.x + 3.25, INN.z + 2.7, INN.x + 2.1, INN.z + 2.1, HOUSES.inn]].forEach(([x, z, sx, sz]) => {
+[[...FM(-60.85, 48.55), ...FM(-62.2, 48.7), HOUSES.home], [INN.x + 3.25, INN.z + 2.7, INN.x + 2.1, INN.z + 2.1, HOUSES.inn]].forEach(([x, z, sx, sz]) => {
   const g = new THREE.Group(); g.position.set(x, groundY(x, z), z); scene.add(g); caseShape(caseShape(new Sculpt(), -0.12, 0.23, 0, 0x7a4a22), 0.12, 0.23, 0.04, 0x8a2f3a, 0.12).box(0.3, 0.14, 0.42, 0x2f5a48, 0, 0.53, 0.02, 0.04).mesh(g); solidBox(x, z, 0.5, 0.66, 'cases'); CASES.push(spot('case', sx, sz, x, z));
   clickable(g, { name: 'Chồng vali', desc: 'Dây da, khóa đồng, dán đầy tem ga tàu. Ai đi xa cứ lấy một cái.', channels: ['Ga Tàu'] });
 });
 
 // ---- the station
-const PLAT = { x: 0, z: 110.8, w: 72, d: 7, y: 0.72 }, P934 = { x: -22, z: 110.4, r: 0.95 }, STATION = { x: 15.5, z: 101.2 }, STATION_SEATS = [], TROLLEY = {};
+const PLAT = { x: 0, z: 110.8, w: 72, d: 7, y: 0.72 }, P934 = { x: -22, z: 110.4, r: 0.95 }, STATION = { x: 15.5, z: 99 }, STATION_SEATS = [], TROLLEY = {};
 {
   const g = new THREE.Group(); scene.add(g); const stone = { tex: 'stone', uv: 3 }, z0 = PLAT.z - PLAT.d / 2, z1 = PLAT.z + PLAT.d / 2, Y = PLAT.y, brick = { tex: 'brick', uv: 1.6 };
   addBox(g, PLAT.w, 0.9, PLAT.d, 0x99a3b5, 0, Y - 0.45, PLAT.z, stone); addPlatform(0, PLAT.z, PLAT.w, PLAT.d, Y); addBox(g, PLAT.w, 0.05, 0.3, 0xf2c23a, 0, Y + 0.01, z1 - 0.6, { cast: false }); addBox(g, PLAT.w, 0.06, 0.5, 0xc9d2e0, 0, Y + 0.012, z1 - 0.25, { cast: false });
   addBox(g, 9, 0.28, 0.75, 0xa7b1c2, 0, 0.36, z0 - 0.36, stone); addPlatform(0, z0 - 0.36, 9, 0.75, 0.5); addBox(g, 9, 0.28, 0.75, 0xb3bccb, 0, 0.16, z0 - 1.1, stone); addPlatform(0, z0 - 1.1, 9, 0.75, 0.3);
-  addBox(g, 15, 0.1, 12.2, 0x8d9bb3, -0.5, 0.045, 99.9, { tex: 'brick', uv: 3, cast: false }); addPlatform(-0.5, 99.9, 15, 12.2, 0.1); addBox(g, 17.6, 0.1, 2.9, 0x8593ab, 15.8, 0.045, 95.6, { tex: 'brick', uv: 3, cast: false }); addPlatform(15.8, 95.6, 17.6, 2.9, 0.1);
+  addBox(g, 15, 0.1, 12.2, 0x8d9bb3, -0.5, 0.045, 99.9, { tex: 'brick', uv: 3, cast: false }); addPlatform(-0.5, 99.9, 15, 12.2, 0.1); addBox(g, 21.6, 0.1, 2.4, 0x8593ab, 15.5, 0.045, 93.9, { tex: 'brick', uv: 3, cast: false }); addPlatform(15.5, 93.9, 21.6, 2.4, 0.1);
   // the gate on the promenade
   [-4.4, 4.4].forEach(x => { addBox(g, 1.1, 4.6, 1.1, 0x9a4a3a, x, 2.3, 95, brick); addBox(g, 1.35, 0.2, 1.35, 0xf3f7fd, x, 4.68, 95); addBall(g, 0.3, 0xffe2a8, x, 5.05, 95, { emissive: 0xffc765, emissiveIntensity: 1.9, cast: false }); solidBox(x, 95, 1.15, 1.15, 'station-gate'); });
   addBox(g, 9.6, 0.22, 0.5, 0x2c3a55, 0, 4.1, 95); addSign(g, 'GA LÀNG GIÁNG SINH', 6.6, 0.95, 0, 4.75, 94.9, { ry: Math.PI, bg: '#5a1414', fg: '#ffe6b0', glow: '#ff9d2e' }); addSign(g, 'TẠM BIỆT · HẸN GẶP LẠI', 6.6, 0.95, 0, 4.75, 95.1, { bg: '#5a1414', fg: '#ffe6b0' });
@@ -94,7 +94,7 @@ const PLAT = { x: 0, z: 110.8, w: 72, d: 7, y: 0.72 }, P934 = { x: -22, z: 110.4
     clickable(T, { name: 'Xe đẩy hành lý', desc: 'Đẩy vali cho đỡ mỏi tay. Dùng xong trả lại chỗ cũ.', channels: ['Ga Tàu'] }); addSign(g, '🧳 XE ĐẨY HÀNH LÝ', 2, 0.36, -7.2, Y + 1.75, 107.6, { bg: '#1c2a44', fg: '#f3f7fd' }); [-1, 1].forEach(k => addCyl(g, 0.04, 0.04, 1.9, 6, 0x2a3346, -7.2 + k * 0.9, Y + 0.95, 107.56));
   }
   // the station house: waiting room, ticket window, stove
-  const b = HOUSES.station = buildHouse({ cx: STATION.x, cz: STATION.z, w: 16, sign: 5.6, h: 4.5, d: 8, wall: 0xa8503f, floor: 0xd6cdbb, floorTex: 'brick', skin: 'brick', quoin: 0xe8dcc0, inside: 0xf3e6cc, doorW: 2.6, doorH: 3.1, roof: 0x2f5a48, roofs: 'gable', rise: 3, f: 'N', trim: 0xf1e6cf, door: 0x2f5a48, winK: 'arch', winW: 1.5, winH: 2.3, sill: 0.9, barge: 0xf1e6cf, bulbs: 0, lamp: 0xffc98a, lamps: [[-4.6, 0.6], [4.6, 0.6]], shadeHex: 0x2f5a48 }), G = b.g, L = b.at, xz = p => [p.x, p.z], F = 0.17;
+  const b = HOUSES.station = buildHouse({ cx: STATION.x, cz: STATION.z, w: 16, sign: 5.6, h: 4.5, d: 8, grow: { x: [[-3.4, 2], [0.3, 2]], z: [[1.4, 1.4], [-2.55, 1]] }, win: { B: [-5.2, 4.6].map(x => ({ u: -x, y: 0.9, w: 1.5, h: 2.3, k: 'arch' })) }, wall: 0xa8503f, floor: 0xd6cdbb, floorTex: 'brick', skin: 'brick', quoin: 0xe8dcc0, inside: 0xf3e6cc, doorW: 2.6, doorH: 3.1, roof: 0x2f5a48, roofs: 'gable', rise: 3, f: 'N', trim: 0xf1e6cf, door: 0x2f5a48, winK: 'arch', winW: 1.5, winH: 2.3, sill: 0.9, barge: 0xf1e6cf, bulbs: 0, lamp: 0xffc98a, lamps: [[4.6, -1.2, 'none'], [-4.6, 0.4], [0, 1.6], [4.6, 1.2]], shadeHex: 0x2f5a48 }), G = b.g, L = b.at, xz = p => [p.x, p.z], F = 0.17;
   addSign(G, '🚂 NHÀ GA · PHÒNG CHỜ', 4.6, 0.56, 0, 3.72, 4.62, { bg: '#5a1414', fg: '#ffe6b0' }); buildChimney(b, 5, -1.6, 5.4, 2.2);
   addBox(G, 4.6, 1.1, 0.7, 0x6b3f1c, 4.6, F + 0.55, -1.2, { tex: 'wood' }); addBox(G, 4.8, 0.1, 0.9, 0xe0b071, 4.6, F + 1.15, -1.2, { tex: 'wood' }); b.solid(4.6, -1.2, 4.8, 0.9, 'counter'); [3, 4.6, 6.2].forEach(x => addBox(G, 0.08, 1.3, 0.08, 0xc9a24a, x, F + 1.85, -1.2)); addBox(G, 4.6, 0.12, 0.12, 0xc9a24a, 4.6, F + 2.5, -1.2); addSign(G, 'BÁN VÉ · 0 ĐỒNG', 2.6, 0.4, 4.6, F + 2.78, -1.13, { bg: '#1c2a44', fg: '#ffe6b0' });
   addSign(G, ['GIỜ TÀU', 'Hai phút một chuyến', 'Làng ▸ Ga Biển ▸ Hầm ▸ Làng'], 3.6, 1.5, -1.6, 2.4, -3.78, { bg: '#1c2a44', fg: '#f3f7fd' }); addCyl(G, 0.5, 0.55, 1.5, 14, 0x2a3040, -6.6, F + 0.75, -2.6); addBox(G, 0.06, 0.4, 0.5, 0xff8a3c, -6.08, F + 0.7, -2.6, { emissive: 0xff6a12, emissiveIntensity: 1.8, cast: false }); addCyl(G, 0.13, 0.13, 3, 10, 0x2a3040, -6.6, 2.9, -2.6); b.solid(-6.6, -2.6, 1.1, 1.1, 'stove');

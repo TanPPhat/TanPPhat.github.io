@@ -57,7 +57,7 @@ Object.assign(ACTS, {
   napHome: { txt: 'chợp mắt chút xíu', ok: () => FEAST.beds.some(b => !b.by), *run(n) { const b = book(n, FEAST.beds); if (!b) return true; n.status = 'về giường nằm 😴'; if (!(yield* walk(n, b.spot))) return false; yield* sleepIn(n, b, between(45, 75), () => fam.phase === 'call'); return true; } }
 });
 Object.assign(PLACE, { snowfight: [-66, 64], yardman: [-59, 66], shovel: [-57, 51] }); Object.assign(NEED, { paperHome: 'rest', knit: 'rest', sofa: 'rest', storybook: 'rest', napHome: 'sleep', snowfight: 'out', yardman: 'out', shovel: 'out' });
-const YARD_SWEEP = [spot('yard', -57.6, 48, -57.6, 46), spot('yard', -56.2, 51.2, -53, 51)];
+const YARD_SWEEP = [spot('yard', -57.8, 47.4, -57.8, 45), spot('yard', -56.4, 51.2, -53, 51)];
 const balls = []; const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
 function throwSnow(n, at, foe) { if (net.host && !n.isPlayer && !n.isFriend) net.fx.push(['b', n.id, r2(at.x), r2(at.z), refOf(foe)]); const m = new THREE.Mesh(unitBall, ballMat); m.scale.setScalar(0.11); m.userData.noBake = true; m.raycast = NO_HIT; scene.add(m); const y0 = n.y + 1.9 * n.rig.size, d = Math.hypot(at.x - n.x, at.z - n.z), T = 0.35 + d * 0.055, miss = foe && rnd() < 0.6 ? 0 : 0.9; balls.push({ m, t: 0, T, x0: n.x, y0, z0: n.z, x1: at.x + between(-miss, miss), y1: foe ? foe.y + 1.1 * foe.rig.size : 0.3, z1: at.z + between(-miss, miss), foe: miss ? null : foe }); }
 function updateBalls(dt) { for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.t += dt; const u = Math.min(1, b.t / b.T); b.m.position.set(lerp(b.x0, b.x1, u), lerp(b.y0, b.y1, u) + 4 * u * (1 - u) * b.T * 1.1, lerp(b.z0, b.z1, u)); if (u >= 1) { scene.remove(b.m); balls.splice(i, 1); if (b.foe && !b.foe.speech && (!net.guest || b.foe.isPlayer) && rnd() < 0.5) say(b.foe, voice(b.foe, 'ouch'), 1.8); } } }
@@ -81,7 +81,7 @@ function relative(i, w, away) { // everyday life around the meals
     }
   };
 }
-const inHouse = (x, z) => ({ x: FAM.x + x, z: FAM.z + z });
+const inHouse = (x, z) => { const [a, b] = FM(-66 + x, 51 + z); return { x: a, z: b }; };
 CAST.push(
   { name: 'Ông Nội', brain: relative(0, { paperHome: 6, napHome: 1, shovel: 1 }, { bench: 1, deer: 1, bonfire: 0.6 }), ...inHouse(3, 1.6), coat: 0x6b4a2f, scarf: 0xc9a56a, hat: 'cap', hatColor: 0x54443a, beard: true, glasses: true, hair: 0xe8e8e4, pants: 0x4a4038, size: 0.97, stoop: 0.12, pace: 1.7, chair: FAM_SEATS.grandpa, lines: ['Bà nấu còn ngon hơn hồi mới cưới.', 'Ăn nhiều vô cho mau lớn.', 'Hồi ông bằng tuổi con, tuyết tới đầu gối.'], desc: 'Ngồi ghế bành đọc báo, thỉnh thoảng ra bìa rừng cho nai ăn. Đi chậm nhưng chuyện kể thì dài.' },
   { name: 'Bà Nội', brain: relative(1, { knit: 6, prep: 2, napHome: 1 }, { bench: 0.5 }), ...inHouse(-3, 1.2), coat: 0x7a4a72, scarf: 0xf3e3d0, hat: 'bare', bun: true, glasses: true, hair: 0xd9d9d6, shawl: 0x9a6aa0, skirt: 0x54395a, pants: 0x4a3a44, size: 0.92, stoop: 0.14, pace: 1.6, cook: true, chair: FAM_SEATS.grandma, lines: ['Thêm miếng nữa đi con.', 'Sốt này bà nấu từ sáng đó.', 'Coi chừng xương nghe Bin.'], desc: 'Đan khăn cho cháu bên lò sưởi, tới bữa thì vô bếp nấu nước sốt.' },

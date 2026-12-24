@@ -57,10 +57,10 @@ const KEEPERS = [
 ];
 CAST.push(...KEEPERS);
 Object.assign(LOOKS, {
-  'Cô Lụa': { cut: 'dress', coat: 0x6a2f6a, lace: 0xe9d3f0, hat: 'beret', hatColor: 0xb0457a, fem: true, hairdo: 'bob', hair: 0x1c1512, glasses: 'round', wrap: 'none', shawl: 0xc9a23f, shoes: 'high', size: 0.95, wide: 0.88, pace: 2.3, gait: 'glideWalk' },
-  'Anh Bưu Thiếp': { cut: 'cardigan', coat: 0x2f6f8a, shirt: 0xf6ead0, bow: 0xc8323a, hat: 'bare', hairdo: 'curl', hair: 0x9a5a2a, beard: 'mous', glasses: true, freckles: true, wrap: 'none', pants: 0x5a4a3a, size: 1.07, wide: 0.86, pace: 2.7, gait: 'dreamy' },
-  'Chị Mì': { cut: 'sweater', coat: 0xf0e2c8, knit: 0xd9a066, hat: 'chef', fem: true, hairdo: 'wave', longHair: true, hair: 0xb5652a, freckles: true, wrap: 'none', apron: 0xc8323a, pants: 0x6a4a3a, shoes: 'clog', size: 0.9, wide: 1.16, belly: 0.4, pace: 2.6, gait: 'light' },
-  'Bác Gỗ': { cut: 'overall', coat: 0x4a6a3a, hat: 'night', hatColor: 0xb03a2a, beard: 'long', hair: 0xd9d5cc, old: true, glasses: 'round', wrap: 'none', pants: 0x7a5232, apron: 0x8a5a34, size: 0.88, wide: 1.22, belly: 0.9, stoop: 0.08, pace: 1.5, gait: 'waddle' },
-  'Cô Lan': { cut: 'tunic', coat: 0x4f8a5a, hat: 'headscarf', hatColor: 0xf0a03a, fem: true, hairdo: 'braid', twoBraids: false, hair: 0x2a1c14, skin: 0xd9a06c, wrap: 'none', apron: 0xe9f0d8, gloves: 0x8a6a3a, shoes: 'rubber', shoeHex: 0xe8c23a, size: 0.98, wide: 0.96, pace: 2.0, gait: 'dreamy' }
+  'Cô Lụa': { cut: 'dress', coat: 0x5f3f63, lace: 0xe4d6e2, hat: 'beret', hatColor: 0x9a4a68, fem: true, hairdo: 'bob', hair: 0x231a17, glasses: 'round', wrap: 'none', shawl: 0xbd9448, shoes: 'high', shoeHex: 0x33262b, size: 0.97, wide: 0.86, pace: 2.3, gait: 'glideWalk' },
+  'Anh Bưu Thiếp': { cut: 'cardigan', coat: 0x47707f, trim: 0x35545f, shirt: 0xefe4cc, bow: 0xa8413c, hat: 'bare', hairdo: 'curl', hair: 0x9a5f34, beard: 'mous', curl: true, glasses: true, freckles: true, wrap: 'none', pants: 0x5f5142, shoes: 'fancy', shoeHex: 0x5a3622, size: 1.07, wide: 0.84, pace: 2.7, gait: 'dreamy' },
+  'Chị Mì': { cut: 'sweater', coat: 0xe2d3b6, knit: 0xb9774a, knit2: 0x7c5138, chart: 'zig', trim: 0xcdb78f, hat: 'headscarf', hatColor: 0xa8483f, hat2: 0xecdcc0, fem: true, hairdo: 'wave', longHair: true, hair: 0xa8623a, freckles: true, wrap: 'none', apron: 0xa8483f, pants: 0x6b503f, shoes: 'clog', size: 0.9, wide: 1.16, belly: 0.4, pace: 2.6, gait: 'light' },
+  'Bác Gỗ': { cut: 'overall', coat: 0x5f7350, hat: 'night', hatColor: 0x9a4237, hat2: 0xe2d3b4, beard: 'long', hair: 0xd9d4c8, old: true, glasses: 'round', wrap: 'none', pants: 0x6f5238, apron: 0x86603e, shoes: 'clog', size: 0.88, wide: 1.22, belly: 0.9, stoop: 0.08, pace: 1.5, gait: 'waddle' },
+  'Cô Lan': { cut: 'tunic', coat: 0x5f8062, trim: 0x46624b, hat: 'headscarf', hatColor: 0xcf9145, hat2: 0xefdcae, fem: true, hairdo: 'braid', twoBraids: false, hair: 0x33251d, skin: 0xd9a06c, wrap: 'none', apron: 0xdfe0c4, gloves: 0x8a6c44, shoes: 'rubber', shoeHex: 0xc9a13e, legs: 'slim', size: 0.98, wide: 0.96, pace: 2.0, gait: 'dreamy' }
 });
 dressUp(CAST);

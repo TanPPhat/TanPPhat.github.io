@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'; document.dispatchEvent(new Event('fontcss'))" />
-<link rel="stylesheet" href="css/style.css?v=9" />
+<link rel="stylesheet" href="css/style.css?v=10" />
 </head>
 <body>
 
@@ -35,10 +35,10 @@
   <div class="panel hint walk">
     <b>WASD / bấm đất</b> đi, <b>Shift</b> chạy, <b>Space</b> nhảy, <b>kéo chuột</b> xoay<br>
     <b>E</b>, <b>F</b> làm việc hiện ở dưới, <b>G</b> đặt xuống, <b>X</b> ném<br>
-    <b>V</b> đổi góc nhìn, <b>1-8</b> biểu cảm, <b>H</b> ẩn hết bảng
+    <b>Enter</b> nói chuyện, <b>V</b> đổi góc nhìn, <b>1-8</b> biểu cảm, <b>H</b> ẩn hết bảng
   </div>
   <div class="panel hint fly"><b>WASD</b> bay, <b>Shift</b> bay nhanh, <b>kéo chuột</b> xoay, <b>lăn chuột</b> gần xa<br>Bấm tên khu ở dưới để bay tới, <b>V</b> về lại nhân vật</div>
-  <div class="panel hint close"><b>Esc</b> cài đặt · <b>Tab</b> làm gì · <b>V</b> góc nhìn<span class="room"> · <b>Enter</b> nhắn</span></div>
+  <div class="panel hint close"><b>Esc</b> cài đặt · <b>Tab</b> làm gì · <b>V</b> góc nhìn · <b>Enter</b> nói chuyện</div>
 </div>
 
 <div class="hud-right">
@@ -53,6 +53,7 @@
     <button class="btn" id="btn-gear" title="Mua cacao, mượn giày trượt, biểu cảm…" aria-expanded="false">🎒 Làm gì?</button>
     <button class="btn" id="btn-view" title="Đổi góc nhìn: theo dõi, thứ 3, thứ 1, tự do (V)">🎥 <span class="txt">Theo dõi</span></button>
     <button class="btn" id="btn-room" title="Mở phòng, rủ bạn bè vào cùng" aria-expanded="false">👥 <span class="txt">Chơi chung</span></button>
+    <button class="btn" id="btn-chat" title="Nói chuyện (Enter)" aria-label="Nói chuyện">💬</button>
     <button class="btn" id="btn-set" title="Tên, độ nét, camera" aria-label="Cài đặt" aria-expanded="false">⚙️</button>
     <button class="btn" id="btn-bare" title="Ẩn hết bảng, chỉ ngắm cảnh (H)" aria-label="Ẩn hoặc hiện bảng">🙈</button>
   </div>
@@ -164,6 +165,11 @@
   <div class="insp-actions" id="insp-actions"></div>
 </div>
 
+<div id="say">
+  <div id="say-log" aria-live="polite"></div>
+  <form id="say-form" class="panel"><input id="say-in" maxlength="80" autocomplete="off" enterkeyhint="send" placeholder="Nói gì đó… Enter gửi, Esc thôi" aria-label="Nói chuyện" /><button class="btn active">Gửi</button></form>
+</div>
+
 <div class="panel zone-bar" id="zone-bar">
   <button class="zone-btn active" data-zone="plaza">🎄 Quảng Trường</button>
   <button class="zone-btn" data-zone="peak">⛰️ Đỉnh Núi</button>
@@ -193,17 +199,17 @@
 <script>
 // Nạp từng file trong js/ theo thứ tự. Mỗi file nhỏ, trình duyệt nhớ lại được, sửa khu nào chỉ tải lại file khu đó.
 (function () {
-  var files = ['01-core', '02-sky', '03-build', '03b-rooms', '03c-house', '04-districts', '05-mountain', '06-town', '06b-icepark', '06c-rooms', '06d-sea', '06e-rail', '06f-channel', '06h-shops', '06i-homes', '06j-fair', '06k-wild', '07-forest', '08-nav', '09a-body', '09-people', '09b-things', '10-life', '11-family', '11b-travel', '11c-looks', '11d-shops', '12-spawn', '13-animals', '14-fireworks', '15-talk', '16-music', '17-play', '17b-skate', '17c-magic', '17d-shops', '17e-wild', '18-net', '18b-maker', '17f-eggs', '19-sync', '19b-view', '20-app'];
+  var files = ['01-core', '02-sky', '03-build', '03b-rooms', '03c-house', '04-districts', '05-mountain', '06-town', '06b-icepark', '06c-rooms', '06d-sea', '06e-rail', '06f-channel', '06h-shops', '06i-homes', '06j-fair', '06k-wild', '07-forest', '08-nav', '09a-body', '09-people', '09b-things', '10-life', '11-family', '11b-travel', '11c-looks', '11d-shops', '12-spawn', '13-animals', '14-fireworks', '15-talk', '16-music', '17-play', '17b-skate', '17c-magic', '17d-shops', '17e-wild', '18-net', '18b-maker', '18c-chat', '17f-eggs', '19-sync', '19a-lens', '19b-view', '20-app'];
   var bar = document.getElementById('boot-bar'), msg = document.getElementById('boot-msg'), i = 0;
   function fail(name) { msg.textContent = 'Thiếu hoặc lỗi file js/' + name + '.js. Nhớ tải lên đủ thư mục js/ và css/ rồi mở lại trang.'; }
   window.addEventListener('error', function (e) { if (!window.__villageReady && !window.__villageStop && e.message && msg && msg.isConnected) msg.textContent = 'Có lỗi khi dựng làng: ' + e.message; });
-  files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'js/' + f + '.js?v=9'; document.head.appendChild(l); }); // tải song song, chạy lần lượt
+  files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'js/' + f + '.js?v=10'; document.head.appendChild(l); }); // tải song song, chạy lần lượt
   function next() {
     bar.style.width = Math.round(i / files.length * 100) + '%'; if (i >= files.length || window.__villageStop) return;
     load(files[i++], 0);
   }
   function load(name, again) { // mạng rớt giữa chừng thì tự tải lại file đó, tối đa 4 lần
-    var s = document.createElement('script'); s.src = 'js/' + name + '.js?v=9' + (again ? '&r=' + again : ''); s.onload = next;
+    var s = document.createElement('script'); s.src = 'js/' + name + '.js?v=10' + (again ? '&r=' + again : ''); s.onload = next;
     s.onerror = function () { s.remove(); if (again < 4) { msg.textContent = 'Mạng chập chờn, đang tải lại…'; setTimeout(function () { load(name, again + 1); }, 400 * (again + 1)); } else fail(name); };
     document.body.appendChild(s);
   }

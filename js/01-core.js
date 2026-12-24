@@ -18,6 +18,7 @@ function fixedRandom(s) { return () => { s = (s * 16807) % 2147483647; return s 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
+const LINTELS = []; // what is over the doorways between rooms: walked under, but in the way of a camera
 const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 const wrapAngle = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const pick = arr => arr[Math.floor(rnd() * arr.length)];

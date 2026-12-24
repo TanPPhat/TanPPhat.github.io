@@ -30,7 +30,7 @@ function restyle(a, coat, look) {
 const KEEP = !DEBUG || new URLSearchParams(location.search).has('save');
 const recall = k => { if (!KEEP) return null; try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, remember = (k, v) => { if (KEEP) try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window */ } };
 const me = { tok: '', made: false, back: false }, HELD_ON = ['none', 'skates', 'skis', 'skisCarry', 'lantern', 'candle', 'book', 'trolley', 'trolleyFull', 'suitcase', ...Object.keys(KEEPSAKES)];
-const MAP = 'v9'; // raise it when houses move: a place kept from an older map may lie inside a wall today
+const MAP = 'v10'; // raise it when houses move: a place kept from an older map may lie inside a wall today
 function saveMe() { remember('lang.ban', { n: net.name, c: net.coat, k: net.look, id: me.tok, made: me.made ? 1 : 0, s: me.santa ? 1 : 0 }); }
 let keptAt = 0;
 function keepPlace(now = false) { // every few seconds, and when the page goes away
@@ -50,7 +50,7 @@ const GUESTS = ['Bánh Gừng', 'Người Tuyết', 'Kẹo Gậy', 'Tuần Lộc
 function openMaker(then = null, fitting = false) { // fitting: in front of the mirror at the tailor's
   maker.on = true; maker.then = then; closePanels(); $('me-title').textContent = fitting ? 'Phòng thử đồ Cô Lụa' : 'Tạo nhân vật của bạn'; maker.name = GUESTS[Math.floor(Math.random() * GUESTS.length)] + ' ' + (10 + Math.floor(Math.random() * 90)); $('me-name').placeholder = maker.name; $('me-name').value = net.name === '★ TanPPhat' ? '' : net.name; $('maker').classList.add('show'); document.body.classList.add('making'); cam.mirror = true; $('me-done').textContent = net.on || net.busy || askedRoom() ? '🎄 Vào chơi' : '✔️ Xong'; drawMaker(); syncMouse(); if (!COARSE) setTimeout(() => maker.on && $('me-name').focus(), 60);
 }
-function drawMaker() { restyle(player, net.coat, net.look); for (const b of $('me-fit').children) { const lock = OUTFITS[+b.dataset.v][0] === 'santa' && !me.santa; b.disabled = lock; b.textContent = lock ? '🔒' : OUTFITS[+b.dataset.v][1]; b.title = lock ? 'Bộ này cất trong một cái rương, dưới một gầm cầu thang' : OUTFITS[+b.dataset.v][2]; } for (const b of $('maker').querySelectorAll('[data-p]')) b.classList.toggle('on', +b.dataset.v === (b.dataset.p === 'c' ? COATS.indexOf(net.coat) : net.look[+b.dataset.p])); }
+function drawMaker() { restyle(player, net.coat, net.look); for (const b of $('me-fit').children) { const red = OUTFITS[+b.dataset.v][0] === 'santa', who = red && !isSantaLook(net.look) && otherSanta(), lock = red && (!me.santa || !!who); b.disabled = lock; b.textContent = lock ? '🔒' : OUTFITS[+b.dataset.v][1]; b.title = lock ? who ? who.name + ' đang mặc bộ này, mỗi lúc chỉ một Ông Già Noel' : 'Bộ này cất trong một cái rương, dưới một gầm cầu thang' : OUTFITS[+b.dataset.v][2]; } for (const b of $('maker').querySelectorAll('[data-p]')) b.classList.toggle('on', +b.dataset.v === (b.dataset.p === 'c' ? COATS.indexOf(net.coat) : net.look[+b.dataset.p])); }
 function finishMaker() {
   if (!maker.on) return; net.name = plain($('me-name').value, 16) || maker.name; maker.on = false; me.made = true; $('maker').classList.remove('show'); document.body.classList.remove('making'); cam.mirror = false; cam.at.copy(player.rig.root.position).y += 1.5; cam.want.copy(cam.at); saveMe(); wearName(); introduce(); drawRoom(); const f = maker.then; maker.then = null; if (f) f(); syncMouse(); if (net.on) showToast('Vào làng rồi nè, ' + net.name + '! 🎄');
 }

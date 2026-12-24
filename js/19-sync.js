@@ -50,6 +50,7 @@ function guestAsks(f, k, d) {
   if (k === 'found') { if (seek.by === f && seek.spot && dist2D(f, seek.spot) < 5) { seek.found = true; f.foundAt = 1; setTimeout(() => { f.foundAt = 0; if (seek.by === f) { seek.by = null; seek.on = false; } }, 1200); } return; }
   if (k === 'deer') { if (FEED_SPOTS.some(s => dist2D(f, s) < 5)) crumbs.deer = simTime + 45; return; } if (k === 'mail') { if (dist2D(f, MAILBOX) < 5) village.mail = Math.min(99, village.mail + 1); return; } if (k === 'fish') { const q = FISHING[d]; if (q && dist2D(f, q.seat) < 4) { q.caught = Math.min(3, q.caught + 1); showCatch(q); } return; }
   if (k === 'ask') { const n = npcs[d]; if (n && dist2D(n, f) < 12) askPlayer(n, f); return; } if (k === 'hey') { const n = Array.isArray(d) && npcs[d[0]]; if (n && typeof d[1] === 'string' && has(HEY, d[1]) && dist2D(n, f) < 30) heyPlayer(n, d[1], f); return; }
+  if (k === 'tree') { if (dist2D(f, TREE_DROP) < 5) giftToTree(); return; }
   if (k === 'put') { const it = cleanItem(d); if (it && Math.hypot(it.x - f.x, it.z - f.z) < 10) addItem({ ...it, own: f }); }
 }
 function cleanItem(d) {

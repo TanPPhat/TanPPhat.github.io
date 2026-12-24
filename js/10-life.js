@@ -240,7 +240,7 @@ const ACTS = {
   } },
   haul: { txt: 'chở quà ra cây thông', ok: () => SLED.count >= 2 && !SLED.pick.by, *run(n) {
     SLED.pick.by = n; n.booked.push(SLED.pick); n.status = 'tới Xưởng Rùa lấy quà 🎁'; if (!(yield* walk(n, SLED.pick))) return false; if (SLED.count < 1) return true; yield* hold(n, 1.2, 'reach', { at: front(SLED.pick) }); SLED.count--; SLED.boxes.forEach((b, i) => { b.visible = i < SLED.count; }); setGear(n, 'gift'); unbook(n, SLED.pick);
-    n.status = 'bưng quà ra cây thông 🎁'; if (!(yield* walk(n, TREE_DROP, n.pace * 0.9))) return false; yield* hold(n, 1.2, 'give', { at: front(TREE_DROP) }); setGear(n, 'none'); village.gifts = village.gifts >= treeGifts.length ? 4 : village.gifts + 1; treeGifts.forEach((g, i) => { g.visible = i < village.gifts; }); say(n, 'Thêm một hộp dưới gốc thông!', 2.4); yield* hold(n, 1); return true;
+    n.status = 'bưng quà ra cây thông 🎁'; if (!(yield* walk(n, TREE_DROP, n.pace * 0.9))) return false; yield* hold(n, 1.2, 'give', { at: front(TREE_DROP) }); setGear(n, 'none'); giftToTree(); say(n, 'Thêm một hộp dưới gốc thông!', 2.4); yield* hold(n, 1); return true;
   } }
 };
 POSES.note = (a, t) => { stand(1.045); P.hx = 0.32; armL(-0.35, -1.3, 0.02); armR(-0.55 + Math.sin(t * 8) * 0.04, -1.15 + Math.sin(t * 6) * 0.05, -0.28 + Math.sin(t * 2) * 0.05); };
@@ -304,10 +304,11 @@ const HOMES = { skatesCarry: [() => SKATE_SHELF, 'đôi giày trượt', 'kệ g
 const boxed = (x0, z0, x1, z1) => q => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1, AREA = { cafe: boxed(-52, -1, -25.6, 19), hall: boxed(7.4, -28, 26.6, -10.5), nuts: boxed(26.6, -17, 33.5, -1), grill: boxed(33.5, -17, 40, -1), home: boxed(FAM.x - 12, FAM.z - 9.6, FAM.x + 10, FAM.z + 20), peak: q => Math.hypot(q.x - PEAK.x, q.z - PEAK.z) < 15 }, looked = q => Object.values(AREA).some(f => f(q));
 const aloftAt = q => q.y > LOFT.y0 + 1.6 && LOFT.inside(q.x, q.z), ripe = q => { const age = simTime - q.t, junk = TRASH[q.gear] || q.gear === 'trayDone'; return !q.by && !q.fly && !aloftAt(q) && simTime > (q.skip || 0) && age > (junk ? 8 : 40) && !(q.own && age < (junk ? 30 : 150) && dist2D(q.own, q) < 5); }; // whoever put it down may still be coming back for it
 const mess = (n, area) => ITEMS.filter(q => ripe(q) && area(q)).sort((a, b) => dist2D(a, n) - dist2D(b, n))[0];
+function giftToTree() { village.gifts = village.gifts >= treeGifts.length ? 4 : village.gifts + 1; treeGifts.forEach((g, i) => { g.visible = i < village.gifts; }); }
 function* tidyUp(n, it) {
   const H = HOMES[it.gear], what = H ? H[1] : TRASH[it.gear] || GOODS[it.gear].n; it.by = n; n.status = `đi nhặt ${what} ai để lại 🧹`; yield* walk(n, { x: it.x, z: it.z }); if (dist2D(n, it) > (it.missed ? 6 : 2)) { it.by = null; it.missed = true; it.skip = simTime + 60; return false; } // second try: fish it out with the broom
   yield* hold(n, 1.1, it.y - groundY(n.x, n.z) > 0.5 ? 'reach' : 'pat', { at: it }); if (!ITEMS.includes(it)) return true; takeItem(it); setGear(n, it.gear); if (rnd() < 0.5) say(n, voice(n, H ? 'gearLost' : 'litter'), 2.6);
-  if (H) { const s = H[0]().slice().sort((a, b) => dist2D(a, n) - dist2D(b, n))[0]; n.status = `mang ${what} về ${H[2]}`; if (yield* walk(n, s)) yield* hold(n, 1, 'reach', { at: front(s) }); } else { n.status = 'mang rác đi bỏ thùng ♻️'; yield* dropCup(n); }
+  if (H) { const s = H[0]().slice().sort((a, b) => dist2D(a, n) - dist2D(b, n))[0]; n.status = `mang ${what} về ${H[2]}`; if (yield* walk(n, s)) yield* hold(n, 1, 'reach', { at: front(s) }); if (it.gear === 'gift') giftToTree(); } else { n.status = 'mang rác đi bỏ thùng ♻️'; yield* dropCup(n); }
   setGear(n, 'none'); return true;
 }
 function* cleaner(n) {

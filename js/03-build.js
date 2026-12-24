@@ -125,6 +125,13 @@ function buildLamp(x, z) {
 
 // Forest trees are only listed here; plantForest() draws them in batches, one draw call per kind and area
 const PINES = [], pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+// What stands between the camera and you is seen through: every point of a tree knows how far it is from that line. sightOn: 0 when the camera is free
+const sightA = { value: new THREE.Vector3() }, sightB = { value: new THREE.Vector3() }, sightOn = { value: 0 };
+pineMat.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, { sightA, sightB, sightOn }); sh.vertexShader = 'varying vec3 vSee;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvSee = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;\n#else\nvSee = (modelMatrix * vec4(position, 1.0)).xyz;\n#endif');
+  sh.fragmentShader = 'uniform vec3 sightA; uniform vec3 sightB; uniform float sightOn; varying vec3 vSee;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+if (sightOn > 0.01) { vec3 ab = sightB - sightA, ap = vSee - sightA; float u = dot(ap, ab) / max(0.01, dot(ab, ab)); if (u < 0.93) { float w = length(ap - ab * clamp(u, 0.0, 1.0)), hide = sightOn * (1.0 - smoothstep(0.55, 1.5, w)) * 0.93; vec2 g = floor(mod(gl_FragCoord.xy, 4.0)), h = floor(g * 0.5), l = mod(g, 2.0); float b = 4.0 * mod(2.0 * l.x + 3.0 * l.y, 4.0) + mod(2.0 * h.x + 3.0 * h.y, 4.0); if ((b + 0.5) / 16.0 < hide) discard; } }`);
+};
 function buildPine(x, z, s = 1, solid = true) { PINES.push({ x, z, s, y: terrainY(x, z), v: Math.abs(Math.round(x * 7.3 + z * 3.1)) % 3 }); if (solid) solidCircle(x, z, 1.7 * s, 'pine'); } // the lowest branches, not just the trunk
 function plantForest() {
   const SEG = COARSE ? 10 : 14, kinds = [0, 1, 2].map(v => {

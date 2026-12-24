@@ -6,14 +6,16 @@
 // =========================================================
 function roomWall(b, x0, z0, x1, z1, o = {}) { // doors: [{ at, w, label, face }], at = where along the wall
   if (b.map && !b.H.loose && b.H.G.sx + b.H.G.sz) { const al = Math.abs(x1 - x0) > Math.abs(z1 - z0), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, { GX, GZ } = b.H.G, p = al ? [GX(x0, z0), GZ(z0, mx), GX(x1, z0), GZ(z0, mx)] : [GX(x0, mz), GZ(z0, x0), GX(x0, mz), GZ(z1, x0)]; return b.free(() => roomWall(b, ...p, { ...o, doors: (o.doors || []).map(q => ({ ...q, at: al ? GX(q.at, z0) : GZ(q.at, x0) })) })); }
-  const along = Math.abs(x1 - x0) > Math.abs(z1 - z0), h = o.h || 3.45, hex = o.hex || 0xe9dcc4, trim = o.trim || 0x7a4a24, T = 0.14, c = along ? z0 : x0, lo = along ? Math.min(x0, x1) : Math.min(z0, z1), hi = along ? Math.max(x0, x1) : Math.max(z0, z1), F = 0.17, top = 3.04;
+  const along = Math.abs(x1 - x0) > Math.abs(z1 - z0), h = o.h || 3.45, hex = o.hex || 0xe9dcc4, trim = o.trim || 0x7a4a24, T = 0.14, c = along ? z0 : x0, lo = along ? Math.min(x0, x1) : Math.min(z0, z1), hi = along ? Math.max(x0, x1) : Math.max(z0, z1), F = 0.17, top = o.head || 3.04;
   const box = (u0, u1, y0, y1, t, col, tex) => addBox(b.g, along ? u1 - u0 : t, y1 - y0, along ? t : u1 - u0, col, along ? (u0 + u1) / 2 : c, (y0 + y1) / 2, along ? c : (u0 + u1) / 2, tex ? { tex } : {});
   const seg = (a, e) => { if (e - a < 0.06) return; box(a, e, F, 0.98, T + 0.05, o.low || trim, 'wood'); box(a, e, 0.95, 1.02, T + 0.1, o.low || trim); box(a, e, 0.98, h, T, hex); b.solid(along ? (a + e) / 2 : c, along ? c : (a + e) / 2, along ? e - a : 0.2, along ? 0.2 : e - a, 'room-wall'); };
   let u = lo; for (const q of (o.doors || []).slice().sort((m, n) => m.at - n.at)) {
-    const w = q.w || 1.8, a = q.at - w / 2, e = q.at + w / 2; seg(u, a); box(a, e, top, h, T, hex); for (const s of [a, e]) box(s - 0.07, s + 0.07, F, top, T + 0.12, trim); box(a - 0.12, e + 0.12, top - 0.06, top + 0.07, T + 0.12, trim); u = e;
+    const w = q.w || 1.8, a = q.at - w / 2, e = q.at + w / 2; seg(u, a); box(a, e, top, h, T, hex); for (const s of [a, e]) box(s - 0.07, s + 0.07, F, top, T + 0.12, trim); box(a - 0.12, e + 0.12, top - 0.06, top + 0.07, T + 0.12, trim); if (b.lintel) b.lintel(along ? q.at : c, along ? c : q.at, along ? w : T, along ? T : w, top - 0.06, h + 0.09); u = e;
     if (q.label) { const f = q.face || 1, lw = Math.min(w + 0.3, 0.34 + q.label.length * 0.14), y = top + 0.24; addSign(b.g, q.label, lw, 0.28, along ? q.at : c + f * (T / 2 + 0.03), y, along ? c + f * (T / 2 + 0.03) : q.at, { bg: '#3a2412', fg: '#ffe6b0', ry: along ? (f > 0 ? 0 : Math.PI) : f * Math.PI / 2 }); }
   } seg(u, hi); box(lo, hi, h, h + 0.09, T + 0.1, trim);
 }
+// where two of these walls meet in an outer corner: a post that is a little thicker than both, so that neither end shows
+function cornerPost(b, x, z, h, hex) { addBox(b.g, 0.27, h - 0.17, 0.27, hex, x, (h + 0.17) / 2, z); addBox(b.g, 0.33, 0.2, 0.33, shade(hex, 0.94), x, 0.27, z); addBox(b.g, 0.31, 0.07, 0.31, shade(hex, 0.94), x, 1.0, z); }
 const furn = (b, x, z, r, w, d, tag) => { const g = new THREE.Group(); g.position.set(x, 0.17, z); g.rotation.y = r * Math.PI / 2; b.g.add(g); if (tag) b.solid(x, z, r % 2 ? d : w, r % 2 ? w : d, tag); return g; };
 const GIFT_HEX = [0xd92d2d, 0x2f8a56, 0x2f6fae, 0xe2a52b, 0x9f6bff, 0xf3ead8];
 function shelfUnit(b, x, z, r, w, kind, h = 2.2) { // stands against a wall, full of something

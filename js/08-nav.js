@@ -177,7 +177,7 @@ function loftStep(a, nav, dt) { // one step along such a way; anything downstair
 }
 function walkActor(a, dt) {
   if (a.deck) { if (!LOFT.inside(a.x, a.z) || a.ride || a.fly) { a.deck = 0; if (!a.ride) a.floor = null; } else a.floor = deckY(a); }
-  if (a.anchored) { const m = Math.hypot(a.x - (a.px || a.x), a.z - (a.pz || a.z)); a.walked = m; a.sp = damp(a.sp, dt > 0 ? m / dt : 0, 14, dt); a.px = a.x; a.pz = a.z; a.vx = a.vz = 0; return; }
+  if (a.anchored) { a.wy = a.tilt = 0; const m = Math.hypot(a.x - (a.px || a.x), a.z - (a.pz || a.z)); a.walked = m; a.sp = damp(a.sp, dt > 0 ? m / dt : 0, 14, dt); a.px = a.x; a.pz = a.z; a.vx = a.vz = 0; return; }
   a.px = a.pz = 0; const nav = a.chat ? null : a.nav; let tvx = 0, tvz = 0;
   if (nav && (a.deck || nav.up)) { const s = loftStep(a, nav, dt); if (s) [tvx, tvz] = s; }
   else if (nav) {
@@ -203,7 +203,8 @@ function walkActor(a, dt) {
     }
   }
   if (a.drive) { tvx = a.drive.x; tvz = a.drive.z; } // keyboard
-  const grip = a.grip || 11, slip = a.slip; a.slip = false; if (!slip) { a.vx = damp(a.vx, tvx, grip, dt); a.vz = damp(a.vz, tvz, grip, dt); } if (Math.abs(a.vx) + Math.abs(a.vz) < 0.02) a.vx = a.vz = 0;
+  // your own body gathers speed over a step or so and stops a little quicker
+  const grip = a.grip || 11, slip = a.slip; a.slip = false; if (!slip) { const own = a.isPlayer && grip === 11, k = !own ? grip : tvx || tvz ? Math.hypot(tvx, tvz) > Math.hypot(a.vx, a.vz) + 0.4 ? 7.5 : 10 : 12; a.vx = damp(a.vx, tvx, k, dt); a.vz = damp(a.vz, tvz, k, dt); } if (Math.abs(a.vx) + Math.abs(a.vz) < 0.02) a.vx = a.vz = 0;
   const high = a.fly ? a.h - groundY(a.x, a.z) : 0, p = a.isPlayer && !a.fly && LOFT.inside(a.x, a.z) ? climb(a, a.x + a.vx * dt, a.z + a.vz * dt, high) : resolveSolids(a.x + a.vx * dt, a.z + a.vz * dt, BODY_R, high); if (RAMPS.length && a.x > 60 && Math.max(0, rampAt(p.x + Math.sign(a.vx) * 0.34, p.z + Math.sign(a.vz) * 0.34)) - Math.max(0, rampAt(a.x, a.z)) - high > 0.46) { p.x = a.x; p.z = a.z; } // the back and the sides of a ramp are a wall
   if (KICKS.length && a.z < -20 && a.x > 40 && kickAt(p.x + Math.sign(a.vx) * 0.3, p.z + Math.sign(a.vz) * 0.3) - kickAt(a.x, a.z) - high > 0.5) { p.x = a.x; p.z = a.z; }
    if (!a.fly || a.h < 6) keepOffLine(a, p, dt); if (!a.deck && steep[keyAt(p.x, p.z)] && !steep[keyAt(a.x, a.z)]) { if (!steep[keyAt(p.x, a.z)]) p.z = a.z; else { p.x = a.x; if (steep[keyAt(a.x, p.z)]) p.z = a.z; } } // nobody walks up a cliff
@@ -212,7 +213,10 @@ function walkActor(a, dt) {
   if (slip) { // on skates speed carries on, except into something solid
     if (dt > 0) { const bx = mx / dt, bz = mz / dt, hit = Math.hypot(a.vx - bx, a.vz - bz); if (hit > 0.4) { a.vx = bx; a.vz = bz; if (hit > 4.6 && a.isPlayer) tumble('Ối, tông cái rầm! 🤕'); } } const v = Math.hypot(a.vx, a.vz); if (v > 0.5 && !(a.twirl > 0)) a.yaw += wrapAngle(Math.atan2(a.vx, a.vz) - a.yaw) * (1 - Math.exp(-8 * dt));
   } else if (a.aim !== undefined) a.yaw += wrapAngle(a.aim - a.yaw) * (1 - Math.exp(-16 * dt)); // first person: the body faces where the eyes look
-  else if (Math.hypot(tvx, tvz) > 0.3) a.yaw += wrapAngle(Math.atan2(tvx, tvz) - a.yaw) * (1 - Math.exp(-9 * dt));
+  else if (a.isPlayer) { // a body has weight: the turn starts softly, never overshoots, and leans into the curve
+    const on = Math.hypot(tvx, tvz) > 0.3, w = 14, x = on ? -wrapAngle(Math.atan2(tvx, tvz) - a.yaw) : 0, v = a.wy || 0, e = Math.exp(-w * dt), q = (v + w * x) * dt; if (on) { a.yaw += (x + q) * e - x; a.wy = (v - w * q) * e; } else { a.wy = v * e; a.yaw += a.wy * dt; }
+  } else if (Math.hypot(tvx, tvz) > 0.3) a.yaw += wrapAngle(Math.atan2(tvx, tvz) - a.yaw) * (1 - Math.exp(-9 * dt));
+  if (a.isPlayer) a.tilt = damp(a.tilt || 0, a.aim !== undefined || slip ? 0 : clamp(-(a.wy || 0) * a.sp * 0.0042, -0.13, 0.13), 9, dt);
 }
 function replan(a) { const p = findPath(a.x, a.z, a.nav.goal, still(a)); if (p) { a.nav.path = p; a.nav.i = 0; a.nav.best = 1e9; } }
 

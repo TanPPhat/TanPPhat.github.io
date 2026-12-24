@@ -4,7 +4,8 @@
 //      S.wait is whoever stands at the counter just now: { who, item, state: new > ready > done }.
 // =========================================================
 const KEEPSAKES = { // things that are not eaten: carried about, put down, given away
-  snowglobe: { i: '🔮', n: 'quả cầu tuyết' }, postcard: { i: '🏞️', n: 'bưu thiếp' }, bell: { i: '🔔', n: 'chuông đồng' }, nutcracker: { i: '💂', n: 'lính gỗ kẹp hạt' }, teddy: { i: '🧸', n: 'gấu bông' }, toytrain: { i: '🚂', n: 'tàu gỗ' }, balloon: { i: '🎈', n: 'bong bóng' }, poinsettia: { i: '🌺', n: 'chậu trạng nguyên' }, mistletoe: { i: '🌿', n: 'nhành tầm gửi' }
+  snowglobe: { i: '🔮', n: 'quả cầu tuyết' }, postcard: { i: '🏞️', n: 'bưu thiếp' }, bell: { i: '🔔', n: 'chuông đồng' }, nutcracker: { i: '💂', n: 'lính gỗ kẹp hạt' }, teddy: { i: '🧸', n: 'gấu bông' }, toytrain: { i: '🚂', n: 'tàu gỗ' }, balloon: { i: '🎈', n: 'bong bóng' }, poinsettia: { i: '🌺', n: 'chậu trạng nguyên' }, mistletoe: { i: '🌿', n: 'nhành tầm gửi' },
+  gift: { i: '🎁', n: 'gói quà' } // out of the sack of whoever wears the red suit: given, put down, thrown, laid under the tree or opened
 };
 const WARES = { gift: ['snowglobe', 'postcard', 'bell', 'nutcracker'], bakery: ['loaf', 'yule', 'ginger', 'cake', 'pretzel'], toys: ['teddy', 'toytrain', 'nutcracker', 'balloon'], green: ['poinsettia', 'mistletoe', 'tea'], tailor: [] }, wareOf = g => GOODS[g] || KEEPSAKES[g];
 Object.assign(PROPS, {
@@ -19,8 +20,8 @@ Object.assign(PROPS, {
   mistletoe: k => { const s = new Sculpt().add(cyl(0.008, 0.008, 0.2, 5), 0x6a7a3a, 0, 0.02, 0.06); for (let i = 0; i < 8; i++) { const a = i * 2.4; s.ball(0.024, 0.062, 0.01, i % 2 ? 0x5f8f4a : 0x7aa85a, Math.cos(a) * 0.06, 0.1 + (i % 4) * 0.035, 0.06 + Math.sin(a) * 0.05, { rz: -Math.cos(a) * 0.9, rx: Math.sin(a) * 0.8 }); } [[0, 0.12, 0.09], [0.03, 0.09, 0.1], [-0.03, 0.08, 0.09]].forEach(([x, y, z]) => s.ball(0.02, 0.02, 0.02, 0xfdfdf6, x, y, z)); return [[k.R.hand, s.ball(0.05, 0.03, 0.025, 0xc8323a, -0.045, -0.05, 0.075).ball(0.05, 0.03, 0.025, 0xc8323a, 0.045, -0.05, 0.075), null, 'R']]; }
 });
 Object.assign(GRIP, { balloon: 1, teddy: 1, toytrain: 0.8, nutcracker: 0.85, snowglobe: 0.8, poinsettia: 0.9, bell: 0.75, mistletoe: 0.9, postcard: 0.66 });
-for (const g in KEEPSAKES) { CARRY[g] = holdR; } CARRY.teddy = CARRY.box; TWO_HANDS.teddy = 1; CARRY.balloon = CARRY.lantern; CARRY.bell = CARRY.lantern;
-for (const k in WARES) for (const g of WARES[k]) if (KEEPSAKES[g] && !HOMES[g]) HOMES[g] = [() => [SHOPS[k].line[0]], KEEPSAKES[g].n, SHOPS[k].name];
+for (const g in KEEPSAKES) if (g !== 'gift') CARRY[g] = holdR; CARRY.teddy = CARRY.box; TWO_HANDS.teddy = 1; CARRY.balloon = CARRY.lantern; CARRY.bell = CARRY.lantern;
+for (const k in WARES) for (const g of WARES[k]) if (KEEPSAKES[g] && !HOMES[g]) HOMES[g] = [() => [SHOPS[k].line[0]], KEEPSAKES[g].n, SHOPS[k].name]; HOMES.gift = [() => [TREE_DROP], KEEPSAKES.gift.n, 'gốc thông'];
 
 // ---- behind the counter
 const handOver = (n, item) => fill(pick(['{you} cầm chắc tay nha!', 'Của {you} đây, gói sẵn nơ luôn!', '{wish} của {you} đây, quà này ai nhận cũng thích.', 'Lựa khéo ghê, cái đẹp nhất tiệm đó {you}!']).replace('{wish}', cap1(wareOf(item).n)), n, SHOPS[n.shop].wait ? SHOPS[n.shop].wait.who : null), cap1 = s => s[0].toUpperCase() + s.slice(1);

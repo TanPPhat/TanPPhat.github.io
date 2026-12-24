@@ -126,6 +126,7 @@ function buildHouse(o) {
   g.children.forEach(c => { c.userData.shell0 = true; }); H.G = G;
   const inner = new THREE.Group(), top2 = new THREE.Group(); inner.position.z = top2.position.z = back / 2; inner.userData.shell = g; inner.userData.shell0 = true; g.add(inner); lid.add(top2); H.inner = inner; H.top = top2; const ga = (x, z) => H.loose ? [x, z] : [GX(x, z), GZ(z, x)];
   return { g: inner, roof: top2, at: (lx, lz) => { const [x, z] = ga(lx, lz); return at(x, z + back / 2); }, raw: (lx, lz) => at(lx, lz + back / 2), solid: (lx, lz, sw, sd, tag) => { const [x, z] = ga(lx, lz); solid(x, z + back / 2, sw, sd, tag); }, map: ga,
+    lintel: (lx, lz, sw, sd, y0, y1) => { const [x, z] = ga(lx, lz), p = at(x, z + back / 2), a = (side ? sd : sw) / 2, c = (side ? sw : sd) / 2; LINTELS.push([p.x - a, p.x + a, base + y0, base + y1, p.z - c, p.z + c]); },
     free(fn) { const was = H.loose, all = () => [...inner.children, ...top2.children, ...g.children], old = new Set(all()); H.loose = true; const r = fn(); H.loose = was; for (const c of all()) if (!old.has(c)) c.userData.put = true; return r; }, base, rise, h, w, d: o.d, H };
 }
 

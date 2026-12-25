@@ -52,5 +52,5 @@ function tumble(why) { // falls over, sits there for a moment, gets up again
 let clipT = 0; function clipped() { if (time - clipT > 1.5) { clipT = time; showToast('🚧 Đụng cọc rồi! Lách qua hai bên nha'); } }
 // Space: hop; once more in the air: a full turn
 function hop() {
-  const n = player; if (n.seat || n.locked || n.aloft || n.pose === 'floor' || n.anchored && !n.fly) return; if (n.fly) { if (geared(n) && !n.spun) { n.spun = true; n.twirl = TAU; tellRoom('jump', 2); } return; } if (n.task) stopTask(); if (jump(n, geared(n) ? 4.7 : 3.7)) { blip(300, 0.04, 0.09); tellRoom('jump', 1); }
+  const n = player; if (n.want || n.low > 0.4) return goLow(0); if (n.seat || n.locked || n.aloft || n.pose === 'floor' || n.anchored && !n.fly) return; if (n.fly) { if (geared(n) && !n.spun) { n.spun = true; n.twirl = TAU; tellRoom('jump', 2); } return; } if (n.task) stopTask(); if (jump(n, geared(n) ? 4.7 : 3.7)) { blip(300, 0.04, 0.09); tellRoom('jump', 1); }
 }

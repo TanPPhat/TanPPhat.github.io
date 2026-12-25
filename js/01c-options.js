@@ -14,7 +14,7 @@ const unlearn = k => { if (KEEP) try { localStorage.removeItem(k); } catch (e) {
 
 const OPT_DEFAULT = {
   preset: 'auto', res: 100, shadow: 2, detail: 1, far: 1, lamps: 1, snow: 2, cap: 0, bright: 100, fps: false, // picture
-  mouse: 100, drag: 100, invert: false, fov: 64, turn: true, bob: true, // hands and eyes
+  mouse: 100, drag: 100, invert: false, fov: 64, turn: true, bob: true, hold: false, // hands and eyes. hold: crouch and crawl only while the key is down
   music: 100, sfx: 100, // sound
   names: 'near', hints: true, ui: 100, // on screen
   place: true, me: true // remember where I stood, who I am

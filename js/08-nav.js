@@ -158,8 +158,8 @@ function steer(a, dir, v) {
 const deckY = a => a.deck === 2 ? LOFT.y1 : lerp(LOFT.y1, LOFT.y0, clamp((LOFT.local(a.x, a.z)[1] - LOFT.zt) / (LOFT.zf - LOFT.zt), 0, 1));
 function climb(a, x, z, high) {
   const [u0, v0] = LOFT.local(a.x, a.z), [u, v] = LOFT.local(x, z), m = BODY_R, on = u0 > LOFT.x0 + 0.05 && u0 < LOFT.x1 - 0.05;
-  if (!a.deck) { if (on && v0 >= LOFT.zf - 0.1 && v < v0 - 1e-4 && v < LOFT.zf + m + 0.06) a.deck = 1; else return resolveSolids(x, z, m, high); }
-  if (a.deck === 2) { if (on && v > LOFT.zt && v > v0) a.deck = 1; else { const p = resolveSolids(x, z, m, 0, LOFT.solids), q = LOFT.local(p.x, p.z); if (q[1] > LOFT.zt && q[0] < LOFT.x1 + 0.1) return LOFT.world(q[0], LOFT.zt); return p; } }
+  if (!a.deck) { if (on && v0 >= LOFT.zf - 0.1 && v < v0 - 1e-4 && v < LOFT.zf + m + 0.06) a.deck = 1; else return fit(a, x, z, high); }
+  if (a.deck === 2) { if (on && v > LOFT.zt && v > v0) a.deck = 1; else { const p = fit(a, x, z, 0, LOFT.solids), q = LOFT.local(p.x, p.z); if (q[1] > LOFT.zt && q[0] < LOFT.x1 + 0.1) return LOFT.world(q[0], LOFT.zt); return p; } }
   if (v > LOFT.zf + m + 0.08) { a.deck = 0; a.floor = null; } else if (v < LOFT.zt - 0.02) a.deck = 2; return LOFT.world(clamp(u, LOFT.x0 + m, LOFT.x1 - m), v);
 }
 function loftPath(ax, az, g) { // upstairs: from doorway to doorway, whatever can be seen from where
@@ -205,16 +205,16 @@ function walkActor(a, dt) {
   if (a.drive) { tvx = a.drive.x; tvz = a.drive.z; } // keyboard
   // your own body gathers speed over a step or so and stops a little quicker
   const grip = a.grip || 11, slip = a.slip; a.slip = false; if (!slip) { const own = a.isPlayer && grip === 11, k = !own ? grip : tvx || tvz ? Math.hypot(tvx, tvz) > Math.hypot(a.vx, a.vz) + 0.4 ? 7.5 : 10 : 12; a.vx = damp(a.vx, tvx, k, dt); a.vz = damp(a.vz, tvz, k, dt); } if (Math.abs(a.vx) + Math.abs(a.vz) < 0.02) a.vx = a.vz = 0;
-  const high = a.fly ? a.h - groundY(a.x, a.z) : 0, p = a.isPlayer && !a.fly && LOFT.inside(a.x, a.z) ? climb(a, a.x + a.vx * dt, a.z + a.vz * dt, high) : resolveSolids(a.x + a.vx * dt, a.z + a.vz * dt, BODY_R, high); if (RAMPS.length && a.x > 60 && Math.max(0, rampAt(p.x + Math.sign(a.vx) * 0.34, p.z + Math.sign(a.vz) * 0.34)) - Math.max(0, rampAt(a.x, a.z)) - high > 0.46) { p.x = a.x; p.z = a.z; } // the back and the sides of a ramp are a wall
+  const high = a.fly ? a.h - groundY(a.x, a.z) : 0, p = a.isPlayer && !a.fly && LOFT.inside(a.x, a.z) ? climb(a, a.x + a.vx * dt, a.z + a.vz * dt, high) : fit(a, a.x + a.vx * dt, a.z + a.vz * dt, high); if (RAMPS.length && a.x > 60 && Math.max(0, rampAt(p.x + Math.sign(a.vx) * 0.34, p.z + Math.sign(a.vz) * 0.34)) - Math.max(0, rampAt(a.x, a.z)) - high > 0.46) { p.x = a.x; p.z = a.z; } // the back and the sides of a ramp are a wall
   if (KICKS.length && a.z < -20 && a.x > 40 && kickAt(p.x + Math.sign(a.vx) * 0.3, p.z + Math.sign(a.vz) * 0.3) - kickAt(a.x, a.z) - high > 0.5) { p.x = a.x; p.z = a.z; }
    if (!a.fly || a.h < 6) keepOffLine(a, p, dt); if (!a.deck && steep[keyAt(p.x, p.z)] && !steep[keyAt(a.x, a.z)]) { if (!steep[keyAt(p.x, a.z)]) p.z = a.z; else { p.x = a.x; if (steep[keyAt(a.x, p.z)]) p.z = a.z; } } // nobody walks up a cliff
   const mx = p.x - a.x, mz = p.z - a.z, moved = Math.hypot(mx, mz); a.x = p.x; a.z = p.z;
   a.sp = damp(a.sp, dt > 0 ? moved / dt : 0, 14, dt); a.walked = a.aim !== undefined && mx * Math.sin(a.yaw) + mz * Math.cos(a.yaw) < -moved * 0.3 ? -moved : moved; // stepping backwards
   if (slip) { // on skates speed carries on, except into something solid
     if (dt > 0) { const bx = mx / dt, bz = mz / dt, hit = Math.hypot(a.vx - bx, a.vz - bz); if (hit > 0.4) { a.vx = bx; a.vz = bz; if (hit > 4.6 && a.isPlayer) tumble('Ối, tông cái rầm! 🤕'); } } const v = Math.hypot(a.vx, a.vz); if (v > 0.5 && !(a.twirl > 0)) a.yaw += wrapAngle(Math.atan2(a.vx, a.vz) - a.yaw) * (1 - Math.exp(-8 * dt));
-  } else if (a.aim !== undefined) a.yaw += wrapAngle(a.aim - a.yaw) * (1 - Math.exp(-16 * dt)); // first person: the body faces where the eyes look
+  } else if (a.aim !== undefined) a.yaw += wrapAngle(a.aim - a.yaw) * (1 - Math.exp(-(a.low > 1 ? 9 : 16) * dt)); // first person: the body faces where the eyes look
   else if (a.isPlayer) { // a body has weight: the turn starts softly, never overshoots, and leans into the curve
-    const on = Math.hypot(tvx, tvz) > 0.3, w = 14, x = on ? -wrapAngle(Math.atan2(tvx, tvz) - a.yaw) : 0, v = a.wy || 0, e = Math.exp(-w * dt), q = (v + w * x) * dt; if (on) { a.yaw += (x + q) * e - x; a.wy = (v - w * q) * e; } else { a.wy = v * e; a.yaw += a.wy * dt; }
+    const on = Math.hypot(tvx, tvz) > 0.3, w = a.low > 1 ? 7 : 14, x = on ? -wrapAngle(Math.atan2(tvx, tvz) - a.yaw) : 0, v = a.wy || 0, e = Math.exp(-w * dt), q = (v + w * x) * dt; if (on) { a.yaw += (x + q) * e - x; a.wy = (v - w * q) * e; } else { a.wy = v * e; a.yaw += a.wy * dt; }
   } else if (Math.hypot(tvx, tvz) > 0.3) a.yaw += wrapAngle(Math.atan2(tvx, tvz) - a.yaw) * (1 - Math.exp(-9 * dt));
   if (a.isPlayer) a.tilt = damp(a.tilt || 0, a.aim !== undefined || slip ? 0 : clamp(-(a.wy || 0) * a.sp * 0.0042, -0.13, 0.13), 9, dt);
 }
@@ -225,8 +225,8 @@ function separate() {
     const a = actors[i], b = actors[k]; if ((a.anchored && b.anchored) || (a.deck || 0) !== (b.deck || 0) || Math.abs(a.x - b.x) > 0.8 || Math.abs(a.z - b.z) > 0.8) continue;
     const room = girth(a) + girth(b); let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d >= room) continue; if (d < 0.01) { dx = 1; dz = 0; d = 1; }
     const wt = (o, by) => o.anchored ? 0 : (moving(o) ? 1 : pushy(by) ? 1.2 : 0.12), wa = wt(a, b), wb = wt(b, a), push = (room - Math.min(d, room)) / (wa + wb || 1);
-    if (wa) { const p = resolveSolids(a.x - dx / d * push * wa, a.z - dz / d * push * wa, BODY_R); a.x = p.x; a.z = p.z; }
-    if (wb) { const p = resolveSolids(b.x + dx / d * push * wb, b.z + dz / d * push * wb, BODY_R); b.x = p.x; b.z = p.z; }
+    if (wa) { const p = fit(a, a.x - dx / d * push * wa, a.z - dz / d * push * wa); a.x = p.x; a.z = p.z; }
+    if (wb) { const p = fit(b, b.x + dx / d * push * wb, b.z + dz / d * push * wb); b.x = p.x; b.z = p.z; }
   }
 }
 function face(a, x, z, dt, rate = 7) { const d = wrapAngle(Math.atan2(x - a.x, z - a.z) - a.yaw); a.yaw += d * (1 - Math.exp(-rate * dt)); return Math.abs(d); }

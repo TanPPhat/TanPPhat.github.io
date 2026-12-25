@@ -25,7 +25,7 @@ function* hold(n, sec, pose = 'idle', o = {}) {
   n.pose = pose; let t = sec; while (t > 0) { if (o.at) face(n, o.at.x, o.at.z, n.dt); if (o.each) o.each(sec - t); if (o.until && o.until()) break; t -= n.dt; yield; } n.pose = 'idle'; return t > 0;
 }
 const front = s => ({ x: s.fx, z: s.fz });
-function* walk(n, p, speed = n.pace) {
+function* walk(n, p, speed = n.pace * (n.tempo || 1)) { // tempo: strolling, on an errand, late for something (11e)
   if (n.seat) yield* standUp(n); if (!goTo(n, p.x, p.z, speed)) return false; n.pose = 'walk';
   while (n.nav) { if (n.nav.failed) { stopNav(n); n.pose = 'idle'; return false; } yield; }
   n.pose = 'idle'; if (p.fx !== undefined) { let t = 0; while (t < 1 && face(n, p.fx, p.fz, n.dt, 9) > 0.08) { t += n.dt; yield; } } return true;
@@ -265,12 +265,12 @@ function chooseAct(n, w = ROLES[n.role]) {
   for (const id in w) {
     if (id === n.last || (ACTS[id].ok && !ACTS[id].ok(n))) continue; let k = w[id]; const q = NEED[id], p = PLACE[id]; if (p) k *= 1.5 / (0.6 + Math.hypot(p[0] - n.x, p[1] - n.z) / 42);
     if (q === 'food') k *= (n.hungry < 0.35 ? 0.12 : 0.6 + n.hungry * 4.5) * (meal ? 1.5 : night ? 0.3 : 1); else if (q === 'warm') k *= n.cold > 0.65 ? 4.5 : 1; else if (q === 'rest') k *= 0.35 + n.tired * 2.6; else if (q === 'sleep') k *= night ? 60 : (n.tired > 0.85 ? 5 : 0.35) * (h > 7 && h < 12 ? 0.3 : 1);
-    if (q === 'out' || q === 'far') k *= (n.cold > 0.65 || n.tired > 0.9 ? 0.2 : 1) * (night ? 0.12 : 1); if (night && id === 'innfire') k *= 9; if (n.hungry > 0.95 && q !== 'food') k *= 0.35; if (n.party > simTime) k *= MERRY[id] || 0.5; sum += k; opts.push([id, sum]);
+    if (q === 'out' || q === 'far') k *= (n.cold > 0.65 || n.tired > 0.9 ? 0.2 : 1) * (night ? 0.12 : 1); if (night && id === 'innfire') k *= 9; if (n.hungry > 0.95 && q !== 'food') k *= 0.35; if (ACTS[id].mood) k *= ACTS[id].mood(n, h); if (n.party > simTime) k *= MERRY[id] || 0.5; sum += k; opts.push([id, sum]);
   }
   const x = rnd() * sum; return (opts.find(o => x <= o[1]) || opts[0] || ['bonfire'])[0];
 }
 function* perform(n, id) {
-  n.act = id; n.last = id; if (fest.gather && !n.fest) { yield; return true; } n.txt = ACTS[id].txt; const ok = yield* ACTS[id].run(n); if (n.seat) yield* standUp(n);
+  n.act = id; n.last = id; if (fest.gather && !n.fest) { yield; return true; } n.txt = ACTS[id].txt; n.tempo = tempoOf(n, id); n.leading = false; n.pal = n.view = null; const ok = yield* ACTS[id].run(n); if (n.seat) yield* standUp(n); n.tempo = 1;
   const st = ok ? simStats.done : simStats.failed, key = n.name + ':' + id; st[key] = (st[key] || 0) + 1; freeAll(n); if (n.gear !== 'card') setGear(n, 'none'); n.anchored = false; n.pitch = n.lean = n.lift = 0; n.floor = null; n.bite = n.catch = false; return ok;
 }
 function* villager(n) {

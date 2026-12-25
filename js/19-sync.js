@@ -16,10 +16,10 @@ const sync = { last: {}, at: 0, full: 0, pos: [], posAt: 0, off: null, q: [], wa
 
 // ---- host: what the village looks like right now, one small value per thing
 function world() {
-  const o = {}, B = (n, i) => (n.bite ? 1 : 0) + (n.catch ? 2 : 0) + (n.wave > 0 ? 4 : 0) + (n.fest ? 8 : 0) + (n.chat ? 16 : 0) + (rideOf(n) ? 32 : 0);
+  const o = {}, B = (n, i) => (n.bite ? 1 : 0) + (n.catch ? 2 : 0) + (n.wave > 0 ? 4 : 0) + (n.fest ? 8 : 0) + (n.chat ? 16 : 0) + (rideOf(n) ? 32 : 0) + (n.hi > 0 ? 64 : 0) + (n.nod > 0 ? 128 : 0);
   npcs.forEach((n, i) => { o['n' + i] = [n.pose === 'walk' ? 'idle' : n.pose, n.gear, n.seat ? placeIx.get(n.seat) ?? -1 : -1, r2(n.pitch || 0), r2(n.lean || 0), r2(n.lift || 0), n.floor === null || n.floor === undefined ? 0 : r2(n.floor), refOf(n.lookAt), B(n)]; o['s' + i] = n.chat ? 'đang trò chuyện 💬' : n.status || ''; });
   const by = []; PLACES.forEach((p, i) => { if (p.by) by.push(i, refOf(p.by)); }); o.by = by; for (const it of ITEMS) o['i' + it.id] = [it.gear, r2(it.x), r2(it.z), r2(it.y), r2(it.yaw), it.lie, it.st, it.from ? it.from.map(r2) : 0, it.gone, it.by ? 1 : 0];
-  const digits = f => DRIFTS.map(d => Math.round(clamp(f(d), 0, 1) * 9)).join(''); o.dk = digits(d => d.k); o.dh = digits(d => d.heap ? d.heap.k : 0); o.sh = STALLS.map(S => (S.shut ? 1 : 0) + (S.order ? 2 : 0)); o.vi = [village.mail, village.gifts, SLED.count]; o.fi = FISHING.map(f => f.caught);
+  const digits = f => DRIFTS.map(d => Math.round(clamp(f(d), 0, 1) * 9)).join(''); o.dk = digits(d => d.k); o.dh = digits(d => d.heap ? d.heap.k : 0); o.sh = STALLS.map(S => (S.shut ? 1 : 0) + (S.order ? 2 : 0)); o.kt = KIT.map(k => k.on ? [r2(k.x), r2(k.z), r2(k.yaw)] : 0); o.vi = [village.mail, village.gifts, SLED.count]; o.fi = FISHING.map(f => f.caught);
   o.fe = [fam.phase, FEAST.g.visible ? 1 : 0, FEAST.turkey.visible ? 1 : 0, FEAST.cut.visible ? 1 : 0, ...FEAST.gifts.map(g => g.visible ? 1 : 0)]; o.qu = [...BEDS, FEAST.crib].map(b => r2(b.quilt.position.y)); o.sk = [refOf(seek.by), seek.on ? 1 : 0, seek.found ? 1 : 0, seek.spot ? HIDES.indexOf(seek.spot) : -1, seek.asleep ? 1 : seek.away ? 2 : 0];
   o.cl = cafe.line.map(refOf); o.od = friendList().filter(f => f.order).map(f => [f.key, f.order.seq, f.order.state]); return o;
 }
@@ -77,7 +77,7 @@ const roomTime = () => sync.off === null ? 0 : performance.now() + sync.off - LA
 const LIST = v => Array.isArray(v) ? v : [];
 const APPLY = {
   n(i, v) {
-    const n = npcs[i]; if (!n || !Array.isArray(v) || v.length !== 9) return; n.told = typeof v[0] === 'string' && has(POSES, v[0]) ? v[0] : 'idle'; const g = typeof v[1] === 'string' && has(PROPS, v[1]) ? v[1] : 'none'; if (n.gear !== g) setGear(n, g); const s = PLACES[v[2]]; n.seat = s && s.yaw !== undefined && (s.car || SEATS.includes(s)) ? s : null; n.toldP = numb(v[3], -1.7, 1.7); n.toldL = numb(v[4], -1, 1); n.toldU = numb(v[5], -1, 4); const fl = numb(v[6], -5, 60); n.floor = fl ? fl : null; n.lookAt = whoIs(v[7]); n.lookT = n.lookAt ? 99 : 0; const b = numb(v[8], 0, 63) | 0; n.bite = !!(b & 1); n.catch = !!(b & 2); n.waving = !!(b & 4); n.fest = !!(b & 8); n.talking = !!(b & 16); n.ride = b & 32 && n.seat && n.seat.car ? n.seat : null;
+    const n = npcs[i]; if (!n || !Array.isArray(v) || v.length !== 9) return; n.told = typeof v[0] === 'string' && has(POSES, v[0]) ? v[0] : 'idle'; const g = typeof v[1] === 'string' && has(PROPS, v[1]) ? v[1] : 'none'; if (n.gear !== g) setGear(n, g); const s = PLACES[v[2]]; n.seat = s && s.yaw !== undefined && (s.car || SEATS.includes(s)) ? s : null; n.toldP = numb(v[3], -1.7, 1.7); n.toldL = numb(v[4], -1, 1); n.toldU = numb(v[5], -1, 4); const fl = numb(v[6], -5, 60); n.floor = fl ? fl : null; n.lookAt = whoIs(v[7]); n.lookT = n.lookAt ? 99 : 0; const b = numb(v[8], 0, 255) | 0; if (b & 64 && !(n.hi > 0) && !n.hiSeen) n.hi = 1.25; n.hiSeen = !!(b & 64); if (b & 128 && !(n.nod > 0) && !n.nodSeen) n.nod = 0.9; n.nodSeen = !!(b & 128); n.bite = !!(b & 1); n.catch = !!(b & 2); n.waving = !!(b & 4); n.fest = !!(b & 8); n.talking = !!(b & 16); n.ride = b & 32 && n.seat && n.seat.car ? n.seat : null;
   },
   s(i, v) { if (npcs[i]) npcs[i].status = clean(v); },
   i(id, v) {
@@ -90,6 +90,7 @@ const APPLY = {
   dk(v) { if (typeof v === 'string') DRIFTS.forEach((d, i) => { const k = +v[i]; if (k >= 0) { d.to = k / 9; if (sync.full) d.k = d.to; } }); }, dh(v) { if (typeof v === 'string') DRIFTS.forEach((d, i) => { const k = +v[i]; if (d.heap && k >= 0) { d.heap.to = k / 9; if (sync.full) d.heap.k = d.heap.to; } }); },
   sh(v) { STALLS.forEach((S, i) => { const k = LIST(v)[i] | 0; S.shut = !!(k & 1); if (!S.order || S.order.who !== player) S.order = k & 2 ? { who: null, state: 'making' } : null; }); },
   vi(v) { v = LIST(v); village.mail = numb(v[0], 0, 99) | 0; village.gifts = numb(v[1], 0, 99) | 0; SLED.count = numb(v[2], 0, 6) | 0; SLED.boxes.forEach((b, i) => { b.visible = i < SLED.count; }); treeGifts.forEach((g, i) => { g.visible = i < village.gifts; }); },
+  kt(v) { v = LIST(v); KIT.forEach((k, i) => { const q = v[i]; if (Array.isArray(q)) showKit(i, true, numb(q[0], WORLD.x0, WX1), numb(q[1], WORLD.z0, WZ1), numb(q[2], -7, 7)); else showKit(i, false); }); },
   fi(v) { FISHING.forEach((f, i) => { f.caught = numb(LIST(v)[i], 0, 3) | 0; showCatch(f); }); },
   fe(v) { v = LIST(v); fam.phase = ['day', 'cook', 'call', 'carve', 'eat', 'gifts'].includes(v[0]) ? v[0] : 'day'; FEAST.g.visible = !!v[1]; FEAST.turkey.visible = !!v[2]; FEAST.cut.visible = !!v[3]; FEAST.gifts.forEach((g, i) => { g.visible = !!v[4 + i]; }); },
   qu(v) { [...BEDS, FEAST.crib].forEach((b, i) => { b.quilt.position.y = numb(LIST(v)[i], 0, 1); }); },

@@ -198,7 +198,7 @@ function walkActor(a, dt) {
       }
       if (a.nav && !nav.failed) {
         const wp = nav.path[nav.i], dir = Math.atan2(wp.x - a.x, wp.z - a.z), turn = Math.abs(wrapAngle(dir - a.yaw)), dd = dist2D(a, wp);
-        let v = nav.speed * clamp(1.15 - turn / 2.4, 0.2, 1) * (a.isPlayer ? climbing(a, Math.sin(dir), Math.cos(dir)) : 1); if (nav.i === nav.path.length - 1) v = Math.min(v, 0.7 + dd * 3); const s = steer(a, dir, v); const sv = Math.min(s.v, dd / Math.max(dt, 0.001)); tvx = Math.sin(s.dir) * sv; tvz = Math.cos(s.dir) * sv;
+        let v = nav.speed * clamp(1.15 - turn / 2.4, 0.2, 1) * (a.isPlayer ? climbing(a, Math.sin(dir), Math.cos(dir)) : 1 + 0.07 * Math.sin(simTime * 0.5 + a.seed * 5)); if (nav.i === nav.path.length - 1) v = Math.min(v, 0.7 + dd * 3); const s = steer(a, dir, v); const sv = Math.min(s.v, dd / Math.max(dt, 0.001)); tvx = Math.sin(s.dir) * sv; tvz = Math.cos(s.dir) * sv;
       }
     }
   }

@@ -29,7 +29,8 @@ const SETTINGS = [
     { k: 'invert', t: 'Đảo chiều lên xuống', kind: 'flip' },
     { k: 'fov', t: 'Góc nhìn rộng', kind: 'slide', of: [50, 100, 1, v => v + '°'], sub: () => 'Rộng thì thấy nhiều, hẹp thì vật to hơn' },
     { k: 'turn', t: 'Góc thứ 3: camera tự xoay theo hướng đi', kind: 'flip' },
-    { k: 'bob', t: 'Góc thứ 1: hình nhún theo bước chân', kind: 'flip', sub: () => 'Tắt đi nếu bạn dễ chóng mặt' }
+    { k: 'bob', t: 'Góc thứ 1: hình nhún theo bước chân', kind: 'flip', sub: () => 'Tắt đi nếu bạn dễ chóng mặt' },
+    { k: 'hold', t: 'Ngồi thấp và bò', kind: 'pick', of: [[false, 'Bấm một lần', 'Bấm lại lần nữa để đứng dậy'], [true, 'Giữ phím', 'Thả phím ra là đứng dậy']], sub: () => 'Phím C ngồi thấp, phím Z bò. Space hoặc Shift cũng đứng dậy' }
   ]],
   ['snd', '🔊', 'Âm thanh', [
     { t: 'Nhạc nền', kind: 'flip', get: () => music.on, set: on => on ? startTrack(music.track, true) : stopMusic() },

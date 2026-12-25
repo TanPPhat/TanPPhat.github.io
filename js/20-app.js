@@ -81,10 +81,10 @@ function updatePlayer(dt) {
 const setText = (id, icon, txt) => { $(id).innerHTML = icon + ' <span class="txt"></span>'; $(id).lastChild.textContent = txt; };
 $('btn-audio').addEventListener('click', () => music.on ? stopMusic() : startTrack(music.track)); $('btn-next').addEventListener('click', nextTune); showMusic();
 // small panels that drop down from the buttons: one at a time
-const POPS = { 'gear-panel': 'btn-gear', 'room-panel': 'btn-room', 'set-panel': 'btn-set' };
+const POPS = { 'time-panel': 'btn-time', 'gear-panel': 'btn-gear', 'room-panel': 'btn-room', 'set-panel': 'btn-set' };
 function openPop(id, keep = false) { for (const k in POPS) { const on = k === id && (keep || !$(k).classList.contains('open')); $(k).classList.toggle('open', on); $(POPS[k]).setAttribute('aria-expanded', on); } syncMouse(); }
 for (const k in POPS) $(POPS[k]).addEventListener('click', () => openPop(k));
-$('btn-resume').addEventListener('click', closePanels); const drawSounds = () => setText('btn-sounds', sounds.on ? '🔔' : '🔕', 'Chuông, pháo hoa: ' + (sounds.on ? 'Bật' : 'Tắt')); $('btn-sounds').addEventListener('click', () => { setSounds(!sounds.on); drawSounds(); if (sounds.on) setTimeout(() => chime(), 150); }); drawSounds();
+$('btn-resume').addEventListener('click', closePanels);
 function toggleBare() { const on = document.body.classList.toggle('bare'); openPop(''); $('btn-bare').textContent = on ? '👁️' : '🙈'; $('btn-bare').title = on ? 'Hiện lại bảng điều khiển (H)' : 'Ẩn hết bảng, chỉ ngắm cảnh (H)'; }
 $('btn-bare').addEventListener('click', toggleBare);
 
@@ -107,34 +107,27 @@ $('btn-view').addEventListener('click', nextView); document.querySelectorAll('[d
 { const s = $('stick'), k = s.firstElementChild; let id = null; const move = e => { const r = s.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.on = l > 0.16; stick.x = x; stick.y = y; k.style.transform = `translate(${x * R * 0.55}px,${y * R * 0.55}px)`; }; const end = e => { if (e.pointerId !== id) return; id = null; stick.on = false; stick.x = stick.y = 0; k.style.transform = ''; };
   s.addEventListener('pointerdown', e => { id = e.pointerId; s.setPointerCapture(id); move(e); e.preventDefault(); }); s.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); }); s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end); } $('act-j').addEventListener('click', () => hop());
 
-// Picture quality: auto starts crisp and only gives up pixels if the machine cannot keep up. "Max" turns everything on, wherever it is
-const DPR = window.devicePixelRatio || 1, QUALITY = [['auto', '⚙️ Tự động', null], ['lite', '🍃 Nhẹ máy', Math.min(DPR, 1)], ['sharp', '💎 Siêu nét', Math.min(Math.max(DPR, 2), 3)], ['max', '🔥 Max hết', Math.min(Math.max(DPR, 2), 3)]];
-const startRatio = () => Math.min(QUALITY[quality][2] || Math.min(Math.max(DPR, 1.5), 2), quality > 1 ? Math.max(1, Math.sqrt(16e6 / (window.innerWidth * window.innerHeight))) : 9); // never more than 16 million pixels a frame
-let quality = 0, ratio = startRatio(), slow = 0, frames = 0, span = 0, tuning = true, before = null, lite = false, odd = false; renderer.setPixelRatio(ratio); // lite: a slow processor, so shadows are redrawn every other frame
-const setRatio = r => { ratio = r; renderer.setPixelRatio(r); };
-function setQuality(q, tell = true) {
-  quality = q; tuning = q === 0; before = null; slow = 0; lite = false; const max = q === 3; sun.castShadow = q !== 1; setRatio(startRatio());
-  if (max !== MAXED) { // more real lamps, finer and wider shadows, thicker snow, clearer air, nothing left out for being small or far
-    MAXED = max; lampCount(max ? (COARSE ? 6 : 14) : LAMPS); const size = COARSE ? 2048 : max ? Math.min(6144, renderer.capabilities.maxTextureSize) : 4096; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    if (max && !moreSnow) moreSnow = snowField(); if (moreSnow) moreSnow.visible = max; smallT = 0;
-  }
-  document.querySelectorAll('[data-quality]').forEach(b => b.classList.toggle('active', b.dataset.quality === QUALITY[q][0])); try { localStorage.setItem('lang.net', QUALITY[q][0]); } catch (e) { /* private window */ }
-  if (tell) showToast(max ? '🔥 Bật hết: đèn, bóng đổ, tuyết, nhìn xa. Tên và lời thoại vẫn theo nút 🏷️' : q === 1 ? '🍃 Tắt bóng đổ, giảm độ nét cho nhẹ máy' : q === 2 ? '💎 Vẽ nét gấp đôi' : '⚙️ Tự động chỉnh theo sức máy');
+// Picture: every step of it is an option (01c-options.js), a preset only sets them all at once. "auto" starts crisp and gives things up one by one if the
+// machine cannot keep up: first pixels, and if those are not the problem, the shadows of small things, then all shadows
+const DPR = window.devicePixelRatio || 1, startRatio = () => Math.max(0.5, Math.min(clamp(DPR, 1.5, 2) * OPT.res / 100, Math.max(1, Math.sqrt(16e6 / (window.innerWidth * window.innerHeight))))); // never more than 16 million pixels a frame
+let ratio = 1, slow = 0, frames = 0, span = 0, before = null, eased = 0, pixelsHelp = true;
+const setRatio = r => { ratio = r; renderer.setPixelRatio(r); }, detailNow = () => eased ? 0 : OPT.detail, castNow = () => { sun.castShadow = OPT.shadow > 0 && eased < 2; };
+function applyPicture() {
+  before = null; slow = eased = 0; pixelsHelp = true; setRatio(startRatio()); castNow(); lampCount(LAMP_STEPS[OPT.lamps]); smallT = 0;
+  const size = Math.min(SHADOW_SIZE[OPT.shadow] || 1024, renderer.capabilities.maxTextureSize); if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  if (OPT.snow === 3 && !moreSnow) moreSnow = snowField();
 }
-document.querySelectorAll('[data-quality]').forEach(b => b.addEventListener('click', () => { const q = QUALITY.findIndex(k => k[0] === b.dataset.quality); if (q !== 3 && !MAXED) return setQuality(q); showToast('⏳ Đang đổi đồ họa, chờ vài giây…'); setTimeout(() => setQuality(q), 80); })); // the shaders are built again, which stops the picture for a moment
-let meterN = 0, meterT = 0; function meter(raw) { meterN++; meterT += raw; if (meterT < 1) return; const fps = meterN / meterT; meterN = meterT = 0; if (!$('set-panel').classList.contains('open')) return; $('fps').textContent = `${Math.round(fps)} khung/giây` + (quality > 1 && fps < 28 ? ', máy hơi đuối, thử Tự động' : ''); }
+let meterN = 0, meterT = 0; function meter(raw) { meterN++; meterT += raw; if (meterT < 0.5) return; const fps = Math.round(meterN / meterT); meterN = meterT = 0; if (OPT.fps) $('fps').textContent = fps + ' khung/giây'; }
 function tuneQuality(raw) {
-  if (!tuning) return; if (raw > 0.25) { frames = span = 0; return; } frames++; span += raw; if (span < 1.5) return; const fps = frames / span; frames = 0; span = 0;
-  if (before) { // did fewer pixels actually help? if not, the limit is elsewhere (battery saver, busy CPU): give the sharpness back
-    if (fps < before.fps * 1.12) { setRatio(before.ratio); tuning = false; lite = fps < 45; return; } before = null;
-  }
-  slow = fps < 40 ? slow + 1 : 0; if (slow >= 2 && ratio > 1) { before = { fps, ratio }; slow = 0; setRatio(Math.max(1, ratio * 0.8)); }
+  if (OPT.preset !== 'auto' || OPT.cap && OPT.cap < 60) return; if (raw > 0.25) { frames = span = 0; return; } frames++; span += raw; if (span < 1.5) return; const fps = frames / span; frames = 0; span = 0;
+  if (before) { if (fps < before.fps * 1.12) { setRatio(before.ratio); pixelsHelp = false; } before = null; return; } // did fewer pixels actually help? if not, the limit is elsewhere (battery saver, busy processor): give the sharpness back
+  slow = fps < 40 ? slow + 1 : 0; if (slow < 2) return; slow = 0; if (pixelsHelp && ratio > 1) { before = { fps, ratio }; setRatio(Math.max(1, ratio * 0.8)); } else if (!eased || eased < 2 && fps < 28) { eased++; castNow(); }
 }
 
 // ---- time of day: the village runs on the visitor's clock; these buttons only move it
 const TIME_BTN = { live: () => { useRealTime(); showToast('🕒 Làng chạy theo giờ máy của bạn'); }, aurora: () => { setVillageTime(22, 10); weather.snow = 0.1; showToast('🌌 22:10, trời quang có cực quang'); }, sunset: () => { setVillageTime(17, 12); showToast('🌅 17:12, mặt trời sắp lặn'); }, day: () => { setVillageTime(9, 20); showToast('❄️ 9:20, buổi sáng trong làng'); }, noel: () => { setVillageTime(23, 59, 38, [24, 12]); if (!music.on && musicSaved.on === undefined) startTrack(0, true); setFollow(player); if (dist2D(player, PLAZA) > 16) playerGo(2, 14); showToast('🎆 Còn 22 giây nữa là Giáng Sinh, nhìn lên trời nha!'); } };
-function markTime(k) { for (const b in TIME_BTN) $('btn-time-' + b).classList.toggle('active', b === k); }
-for (const k in TIME_BTN) $('btn-time-' + k).addEventListener('click', () => { if (net.guest) return showToast('Giờ trong phòng do chủ phòng chỉnh, để mọi người cùng xem một cảnh'); if (k === 'noel') openPop(''); TIME_BTN[k](); markTime(k); blendSky(hourOf(villageNow()), false); });
+function markTime(k) { for (const b in TIME_BTN) { const e = $('btn-time-' + b); e.classList.toggle('active', b === k); if (b === k) $('btn-time').textContent = [...e.textContent][0]; } if (!TIME_BTN[k]) $('btn-time').textContent = '🕒'; }
+for (const k in TIME_BTN) $('btn-time-' + k).addEventListener('click', () => { if (net.guest) return showToast('Giờ trong phòng do chủ phòng chỉnh, để mọi người cùng xem một cảnh'); openPop(''); TIME_BTN[k](); markTime(k); blendSky(hourOf(villageNow()), false); });
 let hudT = 0; const two = v => String(v).padStart(2, '0');
 function updateHud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.25; const d = villageNow(), y = d.getMonth() === 11 && d.getDate() > 25 ? d.getFullYear() + 1 : d.getFullYear(), left = new Date(y, 11, 25) - d, s = Math.floor(left / 1000), days = Math.floor(s / 86400), txt = `${two(d.getHours())}:${two(d.getMinutes())}`;
@@ -151,22 +144,20 @@ const pv = new THREE.Vector3(), project = (x, y, z) => { pv.set(x, y, z).project
 function tidySigns() { const kept = []; for (const s of signTags.filter(q => q.p).sort((a, b) => a.d - b.d)) { const w = (s.w = s.w || s.e.offsetWidth) + 10, hit = kept.some(k => Math.abs(k.p.x - s.p.x) < (k.w + w) / 2 && Math.abs(k.p.y - s.p.y) < 26); s.e.style.visibility = hit ? 'hidden' : ''; if (!hit) kept.push(s); } }
 const show = (o, e, on) => { if (o.on !== on) { o.on = on; e.style.display = on ? '' : 'none'; } };
 // Names and speech: by default only for whoever is close to you (or to the camera), so a view from afar stays a view.
-const NAMES = [['near', 'Tên: Khi lại gần'], ['all', 'Tên: Luôn hiện'], ['off', 'Tên: Tắt hết']]; let names = 0; try { names = Math.max(0, NAMES.findIndex(q => q[0] === localStorage.getItem('lang.ten'))); } catch (e) { /* private window */ }
-$('btn-names').addEventListener('click', () => { names = (names + 1) % 3; try { localStorage.setItem('lang.ten', NAMES[names][0]); } catch (e) { /* private window */ } setText('btn-names', '🏷️', NAMES[names][1]); }); setText('btn-names', '🏷️', NAMES[names][1]);
 function wantsTag(a, d) { // 0: nothing, 1: name and speech
-  if (a.isFriend) return names === 2 ? !!a.speech && d < 60 : d < 60; if (a.isPlayer) return cam.mode !== 'first' && (names === 1 || names === 0 && !!a.speech && d < 60); if (names === 1) return d < 80; if (names === 2) return false;
+  if (a.isFriend) return OPT.names === 'off' ? !!a.speech && d < 60 : d < 60; if (a.isPlayer) return cam.mode !== 'first' && (OPT.names === 'all' || OPT.names === 'near' && !!a.speech && d < 60); if (OPT.names === 'all') return d < 80; if (OPT.names === 'off') return false;
   if (play.scope) return dist2D(a, cam.at) < 9; const me = dist2D(a, player), on = a.tag.near ? 1.25 : 1; return d < 15 * on || me < 5.5 * on && d < 42 || a === cam.follow && d < 42;
 }
 let nearT = 0; const nearest = new Set();
 function updateTags() {
-  if (names === 0 && (nearT -= 1) <= 0) { nearT = 12; const L = []; for (const a of npcs) { const d = camera.position.distanceTo(a.rig.root.position); a.tag.near = wantsTag(a, d); if (a.tag.near) L.push([a, Math.min(dist2D(a, player), d * 0.4) - (a === cam.follow ? 99 : 0)]); } nearest.clear(); L.sort((p, q) => p[1] - q[1]).slice(0, 5).forEach(q => nearest.add(q[0])); } // a crowd shows five names at most
+  if (OPT.names === 'near' && (nearT -= 1) <= 0) { nearT = 12; const L = []; for (const a of npcs) { const d = camera.position.distanceTo(a.rig.root.position); a.tag.near = wantsTag(a, d); if (a.tag.near) L.push([a, Math.min(dist2D(a, player), d * 0.4) - (a === cam.follow ? 99 : 0)]); } nearest.clear(); L.sort((p, q) => p[1] - q[1]).slice(0, 5).forEach(q => nearest.add(q[0])); } // a crowd shows five names at most
   for (const a of actors) {
-    const t = a.tag, r = a.rig.root.position, d = camera.position.distanceTo(r), want = names === 0 && !a.isPlayer && !a.isFriend ? nearest.has(a) : wantsTag(a, d), p = want ? project(r.x, r.y + (a.pose === 'lie' ? 0.9 : (a.seat || a.pose === 'crouch' || a.pose === 'floor' || a.pose === 'open' ? 2.3 : 2.68) * a.rig.size + 0.12), r.z) : null; show(t, t.w, !!p); if (!p) continue;
+    const t = a.tag, r = a.rig.root.position, d = camera.position.distanceTo(r), want = OPT.names === 'near' && !a.isPlayer && !a.isFriend ? nearest.has(a) : wantsTag(a, d), p = want ? project(r.x, r.y + (a.pose === 'lie' ? 0.9 : (a.seat || a.pose === 'crouch' || a.pose === 'floor' || a.pose === 'open' ? 2.3 : 2.68) * a.rig.size + 0.12), r.z) : null; show(t, t.w, !!p); if (!p) continue;
     t.w.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0)`; t.w.style.zIndex = a.speech ? 999 : Math.round(500 - d * 4); const far = d > 24 && a !== cam.follow; if (far !== t.far) { t.far = far; t.w.classList.toggle('far', far); }
-    const pill = !a.isPlayer || names === 1; if (pill !== t.pill) { t.pill = pill; t.pillE.style.display = pill ? '' : 'none'; }
+    const pill = !a.isPlayer || OPT.names === 'all'; if (pill !== t.pill) { t.pill = pill; t.pillE.style.display = pill ? '' : 'none'; }
     const s = a.isPlayer ? (a.seat ? '🪑 đang ngồi' : HOLDING[a.gear] || '') : a.isFriend ? HOLDING[a.gear] || '' : ''; if (s !== t.s) { t.s = s; t.state.textContent = s ? '· ' + s : ''; } if (a.speech !== t.b) { t.b = a.speech; t.bubble.textContent = a.speech; t.bubble.hidden = !a.speech; }
   }
-  for (const s of signTags) { const y = terrainY(s.z.x, s.z.z) + 9.4, d = camera.position.distanceTo(pv.set(s.z.x, y, s.z.z)), p = names === 1 && d > 34 && d < 125 && cam.pitch > 0.12 ? project(s.z.x, y, s.z.z) : null; s.p = p; s.d = d; show(s, s.e, !!p); if (p) { s.e.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) translate(-50%,-100%)`; s.e.style.zIndex = Math.round(400 - d * 3); } }
+  for (const s of signTags) { const y = terrainY(s.z.x, s.z.z) + 9.4, d = camera.position.distanceTo(pv.set(s.z.x, y, s.z.z)), p = OPT.names === 'all' && d > 34 && d < 125 && cam.pitch > 0.12 ? project(s.z.x, y, s.z.z) : null; s.p = p; s.d = d; show(s, s.e, !!p); if (p) { s.e.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) translate(-50%,-100%)`; s.e.style.zIndex = Math.round(400 - d * 3); } }
 }
 
 // =========================================================
@@ -212,7 +203,7 @@ function bakeStatics() {
   const inv = new THREE.Matrix4();
   for (const g of groups.values()) {
     if (g.home && g.list.length < 2) { g.skip = true; continue; }
-    const M = new THREE.Mesh(mergeMeshes(g.list, g.u, g.home ? inv.copy(g.home.matrixWorld).invert() : null), g.u ? bakedMat(g.u) : glassMat); M.castShadow = g.cast && !!g.u; M.receiveShadow = !!g.u; M.userData.noBake = true; M.raycast = NO_HIT; if (g.home) g.home.add(M); else { M.matrixAutoUpdate = false; scene.add(M); }
+    const M = new THREE.Mesh(mergeMeshes(g.list, g.u, g.home ? inv.copy(g.home.matrixWorld).invert() : null), g.u ? bakedMat(g.u) : glassMat); M.castShadow = g.cast && !!g.u; M.receiveShadow = !!g.u; M.userData.noBake = true; M.raycast = NO_HIT; if (g.home) g.home.add(M); else { M.matrixAutoUpdate = false; scene.add(M); M.geometry.computeBoundingSphere(); cells.push(M); }
   }
   const single = new Set(); for (const g of groups.values()) if (g.skip) single.add(g.list[0]);
   for (const [o, click] of used) { // the originals leave the scene; clickable ones move to a list that only clicks ever look at
@@ -246,11 +237,11 @@ function bakeSteam() {
 }
 function drawSteam() { if (!steam) return; const { P, c, k } = steam; P.forEach((p, i) => { const e = p.matrixWorld.elements, b = 0.55 + 0.45 * (1 - mode.lamp); c.setXYZW(i, e[12], e[13], e[14], p.scale.x); k.setXYZW(i, b, b, b * 1.06, shown(p.parent) ? p.material.opacity : 0); }); c.needsUpdate = k.needsUpdate = true; }
 // moving parts and signs that would be only a few pixels tall are left out, and slightly larger ones stop casting a shadow
-const small = []; let smallT = 0;
+const small = [], cells = []; let smallT = 0; // cells: the buildings, square by square; what the haze has swallowed is not drawn
 function listSmall(people) {
   const s = new THREE.Sphere(), beasts = new Set(BEASTS.map(b => b.rig.root)); (function visit(o, dyn) { if (people.has(o) || beasts.has(o) || goblinA && o === goblinA.rig.root || hunterA && o === hunterA.rig.root) return; dyn = dyn || !!o.userData.dyn; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.parent !== scene && o.parent !== terrain && o.frustumCulled && (dyn || o.material.map)) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); small.push({ o, r: s.radius, cast: o.castShadow }); } for (const c of o.children) visit(c, dyn); })(scene, false);
 }
-function cullSmall(dt) { if ((smallT -= dt) > 0) return; smallT = 0.2; const c = camera.position; for (const s of small) { const e = s.o.matrixWorld.elements, k = s.r / Math.max(1, Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z)) * (play.scope ? 26 / glass.fov : 1) * (MAXED ? 5 : 1); s.o.layers.mask = k > (s.o.layers.mask ? 0.003 : 0.0037) ? 1 : 0; s.o.castShadow = s.cast && k > (s.o.castShadow ? 0.015 : 0.019); } }
+function cullSmall(dt) { if ((smallT -= dt) > 0) return; smallT = 0.2; const c = camera.position, reach = play.scope ? 1e9 : 2.5 / scene.fog.density; for (const m of cells) { const b = m.geometry.boundingSphere; m.visible = b.center.distanceTo(c) - b.radius < reach + (m.visible ? 6 : 0); } for (const s of small) { const e = s.o.matrixWorld.elements, k = s.r / Math.max(1, Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z)) * (play.scope ? 26 / glass.fov : 1) * DETAIL.size[detailNow()]; s.o.layers.mask = k > (s.o.layers.mask ? 0.003 : 0.0037) ? 1 : 0; s.o.castShadow = s.cast && k > (s.o.castShadow ? 0.015 : 0.019); } }
 // warm light on the snow under every street lamp; the few real lights follow the camera, these are always there
 let poolMat = null;
 function layPools() {
@@ -301,7 +292,7 @@ const cullF = new THREE.Frustum(), cullM = new THREE.Matrix4(), cullS = new THRE
 for (const a of [...actors, ...BEASTS]) a.rig.root.updateMatrixWorld = function (f) { if (this.visible) protoUpdate.call(this, f); };
 function cullCrowd() {
   camera.updateMatrixWorld(); cullF.setFromProjectionMatrix(cullM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const r = 1.8 + 1.5 / Math.max(0.3, SUN_DIR.y);
-  for (const a of actors) { const p = a.rig.root.position; cullS.center.set(p.x, p.y + 1.2, p.z); cullS.radius = r; const see = cullF.intersectsSphere(cullS); if (see && !a.rig.root.visible) animate(a, 0.5, time); a.rig.root.visible = see; if (see) { const c = camera.position, far = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; a.rig.body.castShadow = MAXED || far < 3600 || play.scope && dist2D(a, cam.at) < 40; } }
+  for (const a of actors) { const p = a.rig.root.position; cullS.center.set(p.x, p.y + 1.2, p.z); cullS.radius = r; const see = cullF.intersectsSphere(cullS); if (see && !a.rig.root.visible) animate(a, 0.5, time); a.rig.root.visible = see; if (see) { const c = camera.position, far = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; a.rig.body.castShadow = far < DETAIL.shade[detailNow()] || play.scope && dist2D(a, cam.at) < 40; } }
   for (const a of BEASTS) { const o = a.rig.root; if (!o.visible) continue; cullS.center.copy(o.position); cullS.radius = r; o.visible = cullF.intersectsSphere(cullS); }
 }
 
@@ -316,14 +307,13 @@ function tick(dt) {
 // measured over the last frames, each step is a whole or half number of beats, and what is then owed to the real clock is paid back in parts too small to see
 let shownAt = 0, pace = 1 / 60, owed = 0, beats = 0; const lately = [];
 function frame(now) {
-  requestAnimationFrame(frame); const raw = shownAt ? (now - shownAt) / 1000 : 1 / 60; if (raw <= 0) return; shownAt = now; tuneQuality(raw); meter(raw); if (raw > 0.05) { owed = 0; return tick(0.05); }
+  requestAnimationFrame(frame); if (OPT.cap && now - shownAt < 1000 / OPT.cap - 2) return; const raw = shownAt ? (now - shownAt) / 1000 : 1 / 60; if (raw <= 0) return; shownAt = now; tuneQuality(raw); meter(raw); if (raw > 0.05) { owed = 0; return tick(0.05); }
   lately.push(raw); if (lately.length > 31) lately.shift(); if (++beats % 8 === 0) pace = lately.slice().sort((a, b) => a - b)[lately.length >> 1]; const near = Math.max(1, Math.round(raw / pace * 2)) / 2 * pace, step = Math.abs(near - raw) < pace * 0.17 ? near : raw;
   owed = clamp(owed + raw - step, -0.03, 0.03); const pay = clamp(owed * 0.08, -step * 0.04, step * 0.04); owed -= pay; tick(step + pay);
 }
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
-{ let q = 0; try { q = Math.max(0, QUALITY.findIndex(k => k[0] === localStorage.getItem('lang.net'))); } catch (e) { /* private window */ } setQuality(q, false); }
-lightFlames(); measureTops(); measureTall(); unflicker(scene); bakeStatics(); comeBack(); startNet(); { const v = recall('lang.goc2'); if (v === 'first' || v === 'third') setView(v, false); } markTime(vclock.live ? 'live' : ''); updateCamera(1); blendSky(hourOf(villageNow()), false);
-if (DEBUG) window.__v = { BEASTS, BIRDS, OWL, skein, startShow, flySleigh, launch, show12, FW, fwPts, crumbs, banner, THREE, tick, scene, camera, renderer, cam, actors, npcs, player, SOLIDS, SPOTS, SEATS, badPlaces, simStats, clearance, segClear, snapGoal, findPath, goTo, simulate, seedRandom, village, cafe, seek, SLED, RAMPS, rampAt, iceAt, inRun, CONES, tall, PARK_RUNS, PARK_LOOPS, downRun, flight, BODY_R, NAV_R, groundY, reach, cost, GN, posX, posZ, setVillageTime, useRealTime, villageNow, weather, mode, fest, fam, net, play, music, SONGS, TRACKS, makeSynth, ITEMS, DRIFTS, addItem, layDown, throwIt, chooseMenu, topAt, GOODS, mess, BINS, choices, act, errand, emote, DO, sync, PLACES, placeIx, world, roomPulse, toLive, toPuppets, LOOKOUT, FEAST, vclock, TABLES, STALLS, keys, lightPool, coplanarPairs, setGear, book, ACTS, BEDS, CLOCK, trailAt, terrainY, slopeAt, POSES, updateSky, say, setFollow, setView, stick, upClose, openWay, houseAt, lens, hop, setQuality, setRatio, goSit, playerGo, toggleSit, updateCamera, animate, LIGHT_SPOTS, ROOFS, onRoad, CAST, HIDES, perform, freeAll, get time() { return time; } };
+applyPicture(); lightFlames(); measureTops(); measureTall(); unflicker(scene); bakeStatics(); comeBack(); startNet(); { const v = recall('lang.goc2'); if (v === 'first' || v === 'third') setView(v, false); } markTime(vclock.live ? 'live' : ''); updateCamera(1); blendSky(hourOf(villageNow()), false);
+if (DEBUG) window.__v = { BEASTS, BIRDS, OWL, skein, startShow, flySleigh, launch, show12, FW, fwPts, crumbs, banner, THREE, tick, scene, camera, renderer, cam, actors, npcs, player, SOLIDS, SPOTS, SEATS, badPlaces, simStats, clearance, segClear, snapGoal, findPath, goTo, simulate, seedRandom, village, cafe, seek, SLED, RAMPS, rampAt, iceAt, inRun, CONES, tall, PARK_RUNS, PARK_LOOPS, downRun, flight, BODY_R, NAV_R, groundY, reach, cost, GN, posX, posZ, setVillageTime, useRealTime, villageNow, weather, mode, fest, fam, net, play, music, SONGS, TRACKS, makeSynth, ITEMS, DRIFTS, addItem, layDown, throwIt, chooseMenu, topAt, GOODS, mess, BINS, choices, act, errand, emote, DO, sync, PLACES, placeIx, world, roomPulse, toLive, toPuppets, LOOKOUT, FEAST, vclock, TABLES, STALLS, keys, lightPool, coplanarPairs, setGear, book, ACTS, BEDS, CLOCK, trailAt, terrainY, slopeAt, POSES, updateSky, say, setFollow, setView, stick, upClose, openWay, houseAt, lens, hop, applyPicture, setRatio, OPT, goSit, playerGo, toggleSit, updateCamera, animate, LIGHT_SPOTS, ROOFS, onRoad, CAST, HIDES, perform, freeAll, get time() { return time; } };
 if (!new URLSearchParams(location.search).has('noloop')) requestAnimationFrame(frame);
 $('boot').classList.add('done'); setTimeout(() => $('boot').remove(), 700); window.__villageReady = true;

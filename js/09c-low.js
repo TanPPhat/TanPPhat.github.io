@@ -29,21 +29,22 @@ const GAPLESS = new Set(['wall', 'room-wall', 'bench', 'chair', 'stool', 'sofa',
 const lowLists = new Map(), lowSolids = (x, z) => { const L = solidsNear(x, z); let q = lowLists.get(L); if (!q) lowLists.set(L, q = L.some(s => s.gap) ? L.flatMap(s => s.gap ? s.gap.legs : [s]) : L); return q; }; // the solids of a place as somebody on the floor meets them
 const slabOver = (x, z, m) => { let c = null; for (const s of solidsNear(x, z)) if (s.gap && Math.abs(x - s.x) < s.hw + m && Math.abs(z - s.z) < s.hd + m && (!c || s.gap.clear < c.clear)) c = s.gap; return c; }; // the table top over a point, or none
 const tucked = a => a.low > 1 && !a.deck && !!slabOver(a.x, a.z, BODY_R - 0.03), stuckNote = () => { showToast('🪑 Đang ở dưới gầm, bò ra ngoài đã nha'); return true; }; // under something: no getting up here
+const atStairs = a => LOFT.inside(a.x, a.z) && (a.deck === 1 || a.deck !== 2 && dist2D(a, LOFT.foot) < 1.5 || a.deck === 2 && dist2D(a, LOFT.top) < 1.2); // on the stairs, or about to be: a crouch at most, and the head may lean over the next step
 // Where a body that wants to be at (x, z) ends up. The head in front pushes back as well, so no wall ever comes between the eyes and the feet, and on hands and knees so do the feet
 function fit(a, x, z, over = 0, list = null) {
   if (!a.low) return resolveSolids(x, z, BODY_R, over, list); const u = Math.min(1, a.low), k = clamp(a.low - 1, 0, 1), ends = [[lerp(0.3 * u, 0.68, k), lerp(0.36, 0.32, k)]], s = Math.sin(a.yaw), c = Math.cos(a.yaw), under = !list && (k > 0.6 || tucked(a)), at = (px, pz, r) => resolveSolids(px, pz, r, over, list || (under ? lowSolids(px, pz) : null)), r = under ? CRAWL.r : lerp(BODY_R, CRAWL.r, k); let p = at(x, z, r); if (k) ends.push([-0.75 * k, 0.28]);
-  for (let i = 0; i < 3; i++) { let off = 0; for (const [d, q] of ends) { const ex = p.x + s * d, ez = p.z + c * d, e = at(ex, ez, q); off += Math.abs(e.x - ex) + Math.abs(e.z - ez); p = { x: p.x + e.x - ex, z: p.z + e.z - ez }; } p = at(p.x, p.z, r); if (off < 0.004) break; } return p;
+  for (let i = 0; i < 3; i++) { let off = 0; for (const [d, q] of ends) { const ex = p.x + s * d, ez = p.z + c * d, e = atStairs(a) ? { x: ex, z: ez } : at(ex, ez, q); off += Math.abs(e.x - ex) + Math.abs(e.z - ez); p = { x: p.x + e.x - ex, z: p.z + e.z - ez }; } p = at(p.x, p.z, r); if (off < 0.004) break; } return p;
 }
 
 // ---- the visitor asks: the same key again, Space or Shift gets up
 function goLow(v) {
   const n = player, g = n.gear; if (maker.on || n.locked || n.aloft) return; if (v === (n.want || 0)) v = 0; if (!v) { if (n.want && tucked(n)) stuckNote(); n.want = 0; play.t = 0; return; }
-  if (hooves()) return; if (n.seat || n.ride) return showToast('Đứng dậy đã nha'); if (n.fly || n.pose === 'floor' || n.task && n.anchored) return; const why = g.startsWith('trolley') ? 'trolley' : g === 'skates' || g === 'skis' ? g : v === 2 && n.deck === 1 ? 'stairs' : v === 2 && !CRAWL_WITH.has(g) ? 'hands' : ''; if (why) return showToast(LOW_WHY[why]);
+  if (hooves()) return; if (n.seat || n.ride) return showToast('Đứng dậy đã nha'); if (n.fly || n.pose === 'floor' || n.task && n.anchored) return; const why = g.startsWith('trolley') ? 'trolley' : g === 'skates' || g === 'skis' ? g : v === 2 && atStairs(n) ? 'stairs' : v === 2 && !CRAWL_WITH.has(g) ? 'hands' : ''; if (why) return showToast(LOW_WHY[why]);
   if (n.task) stopTask(); if (!n.want) blip(180, 0.03, 0.05); n.want = v; play.t = 0;
 }
 function lowStep(n, dt) { // once a frame: how low is possible right now
   const g = n.gear; if (n.want && (n.seat || n.task || n.ride || n.anchored || n.aloft || n.hoof || n.locked || n.fly || maker.on || g === 'skates' || g === 'skis' || g.startsWith('trolley'))) n.want = 0; if (n.want === 2 && !CRAWL_WITH.has(g)) n.want = 1;
-  n.lowTo = !n.anchored && tucked(n) ? 2 : n.deck === 1 ? Math.min(1, n.want || 0) : n.want || 0; sink(n, dt);
+  n.lowTo = !n.anchored && tucked(n) ? 2 : n.want && atStairs(n) ? Math.min(1, n.want || 0) : n.want || 0; sink(n, dt);
 }
 function sink(a, dt) { // for everybody in the room
   const to = a.lowTo || 0; if (!a.low && !to) return; a.low = a.low || 0; ease(a, 'low', to, 0.17, dt); if (Math.abs(a.low - to) < 0.002 && Math.abs(a.vlow || 0) < 0.02) { a.low = to; a.vlow = 0; } a.low = clamp(a.low, 0, 2);

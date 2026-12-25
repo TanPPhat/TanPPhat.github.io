@@ -41,7 +41,7 @@ function addItem({ id = 0, gear, x, z, y = null, yaw = 0, st = {}, lie = 0, from
 function takeItem(it) { drop(ITEMS, it); drop(CLICKABLES, it.g); scene.remove(it.g); return it; }
 function updateItems(dt) { // a thrown thing flies in an arc; far away ones are not drawn
   for (const it of ITEMS) if (it.fly) { it.fly = Math.min(1, it.fly + dt / 0.62); const u = it.fly, f = it.from; it.g.position.set(lerp(f[0], it.x, u), lerp(f[1], it.y, u) + 4 * u * (1 - u) * 1.1, lerp(f[2], it.z, u)); it.g.rotation.x = u < 1 ? u * TAU * 1.5 : 0; if (u >= 1) { it.fly = 0; if (it.gone) { takeItem(it); break; } } }
-  if ((itemT -= dt) > 0) return; itemT = 0.3; for (const it of ITEMS) it.g.visible = MAXED || camera.position.distanceTo(it.g.position) < 70;
+  if ((itemT -= dt) > 0) return; itemT = 0.3; for (const it of ITEMS) it.g.visible = camera.position.distanceTo(it.g.position) < DETAIL.items[OPT.detail];
 }
 // table tops, benches and counters: solids whose tag has a height. Anything else is ground
 const TOPS = new Set(['table', 'long-table', 'picnic', 'dining', 'desk', 'log-desk', 'nightstand', 'counter', 'candle-table', 'buffet', 'kitchen', 'back-bar', 'deck-bar', 'bench', 'bed', 'stall', 'coffee-table']);

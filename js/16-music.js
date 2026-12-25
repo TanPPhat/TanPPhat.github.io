@@ -92,7 +92,7 @@ const musicTitle = () => music.track ? TRACKS[music.track].name : SONGS[music.ca
 function openAudio() { if (!music.ctx) { music.ctx = new (window.AudioContext || window.webkitAudioContext)(); const c = music.comp = music.ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.connect(music.ctx.destination); } return music.ctx; }
 function freshBus() { // a new piece starts on a clean bus; whatever was already written for the old one fades with it
   const c = music.ctx; const g = music.bus; if (g) { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, 0.08); setTimeout(() => g.disconnect(), 700); music.bus = null; } if (!music.on) return;
-  music.bus = c.createGain(); music.bus.gain.value = 1.35; music.bus.connect(music.comp); music.synth = makeSynth(c, music.bus); music.at = c.currentTime + 0.12;
+  music.bus = c.createGain(); music.bus.gain.value = 1.35 * OPT.music / 100; music.bus.connect(music.comp); music.synth = makeSynth(c, music.bus); music.at = c.currentTime + 0.12;
 }
 function pumpMusic() {
   if (!music.on || !music.ctx || music.ctx.state !== 'running') return; const c = music.ctx, ahead = document.hidden ? 3 : 1.1; if (music.at < c.currentTime) music.at = c.currentTime + 0.1;
@@ -108,7 +108,7 @@ const wakeAudio = () => { if ((music.on || sounds.on) && music.ctx && music.ctx.
 if (musicSaved.on) { const go = () => { removeEventListener('pointerup', go); removeEventListener('keydown', go); if (!music.on) startTrack(music.track, true); }; addEventListener('pointerup', go); addEventListener('keydown', go); }
 addEventListener('pointerup', wakeAudio); document.addEventListener('visibilitychange', wakeAudio);
 // The village's own sounds (the tower bell, fireworks) have their own switch and do not need the music
-const sounds = { on: true }; try { sounds.on = localStorage.getItem('lang.tieng') !== 'tat'; } catch (e) { /* private window */ }
-function setSounds(on) { sounds.on = on; try { localStorage.setItem('lang.tieng', on ? 'bat' : 'tat'); } catch (e) { /* private window */ } if (music.fx) music.fx.gain.value = on ? 1 : 0; if (on) { openAudio(); music.ctx.resume().catch(() => {}); } }
+const sounds = { on: OPT.sfx > 0 };
+function setVolumes() { sounds.on = OPT.sfx > 0; if (music.fx) music.fx.gain.value = OPT.sfx / 100; if (music.bus) music.bus.gain.value = 1.35 * OPT.music / 100; if (sounds.on && music.ctx) { openAudio(); music.ctx.resume().catch(() => {}); } }
 { const go = () => { removeEventListener('pointerup', go); removeEventListener('keydown', go); if (sounds.on) { openAudio(); music.ctx.resume().catch(() => {}); } }; addEventListener('pointerup', go); addEventListener('keydown', go); } // browsers allow sound only after the first touch or key
-const soundReady = () => { if (!sounds.on || !music.ctx || music.ctx.state !== 'running') return null; if (!music.fx) { music.fx = music.ctx.createGain(); music.fx.connect(music.comp); } return music.fx; };
+const soundReady = () => { if (!sounds.on || !music.ctx || music.ctx.state !== 'running') return null; if (!music.fx) { music.fx = music.ctx.createGain(); music.fx.gain.value = OPT.sfx / 100; music.fx.connect(music.comp); } return music.fx; };

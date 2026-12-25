@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'; document.dispatchEvent(new Event('fontcss'))" />
-<link rel="stylesheet" href="css/style.css?v=12" />
+<link rel="stylesheet" href="css/style.css?v=13" />
 </head>
 <body>
 
@@ -41,7 +41,7 @@
   <div class="panel hint walk">
     <b>WASD / bấm đất</b> đi, <b>Shift</b> chạy, <b>Space</b> nhảy, <b>kéo chuột</b> xoay<br>
     <b>E</b>, <b>F</b> làm việc hiện ở dưới, <b>G</b> đặt xuống, <b>X</b> ném<br>
-    <b>Enter</b> nói chuyện, <b>V</b> đổi góc nhìn, <b>1-8</b> biểu cảm, <b>H</b> ẩn hết bảng
+    <b>Enter</b> nói chuyện, <b>V</b> đổi góc nhìn, <b>1-8</b> biểu cảm, <b>H</b> ẩn hết bảng, <b>Esc</b> cài đặt
   </div>
   <div class="panel hint fly"><b>WASD</b> bay, <b>Shift</b> bay nhanh, <b>kéo chuột</b> xoay, <b>lăn chuột</b> gần xa<br>Bấm tên khu ở dưới để bay tới, <b>V</b> về lại nhân vật</div>
   <div class="panel hint close"><b>Esc</b> cài đặt · <b>Tab</b> làm gì · <b>V</b> góc nhìn · <b>Enter</b> nói chuyện</div>
@@ -49,19 +49,23 @@
 
 <div class="hud-right">
   <div class="controls">
-    <button class="btn host active" id="btn-time-live" title="Theo giờ máy của bạn">🕒 <span class="txt">Giờ Thật</span></button>
-    <button class="btn host" id="btn-time-day" title="Buổi sáng">❄️ <span class="txt">Sáng Tuyết</span></button>
-    <button class="btn host" id="btn-time-sunset" title="Hoàng hôn">🌅 <span class="txt">Hoàng Hôn</span></button>
-    <button class="btn host" id="btn-time-aurora" title="Đêm có cực quang">🌌 <span class="txt">Cực Quang</span></button>
-    <button class="btn host" id="btn-time-noel" title="Xem trước phút giao thừa Giáng Sinh và pháo hoa">🎆 <span class="txt">Đêm Noel</span></button>
+    <button class="btn host" id="btn-time" title="Đổi giờ và cảnh trời" aria-label="Đổi giờ và cảnh trời" aria-expanded="false">🕒</button>
     <button class="btn" id="btn-audio" title="Bật hoặc tắt nhạc">🔇 <span class="txt">Nhạc Noel</span></button>
     <button class="btn" id="btn-next" title="Bài khác" aria-label="Bài khác" hidden>⏭️</button>
-    <button class="btn" id="btn-gear" title="Mua cacao, mượn giày trượt, biểu cảm…" aria-expanded="false">🎒 Làm gì?</button>
+    <button class="btn" id="btn-gear" title="Mua cacao, mượn giày trượt, biểu cảm… (Tab)" aria-label="Làm gì" aria-expanded="false">🎒 <span class="txt">Làm gì?</span></button>
     <button class="btn" id="btn-view" title="Đổi góc nhìn: theo dõi, thứ 3, thứ 1, tự do (V)">🎥 <span class="txt">Theo dõi</span></button>
     <button class="btn" id="btn-room" title="Mở phòng, rủ bạn bè vào cùng" aria-expanded="false">👥 <span class="txt">Chơi chung</span></button>
     <button class="btn" id="btn-chat" title="Nói chuyện (Enter)" aria-label="Nói chuyện">💬</button>
-    <button class="btn" id="btn-set" title="Tên, độ nét, camera" aria-label="Cài đặt" aria-expanded="false">⚙️</button>
+    <button class="btn" id="btn-set" title="Cài đặt (Esc)" aria-label="Cài đặt" aria-expanded="false">⚙️</button>
     <button class="btn" id="btn-bare" title="Ẩn hết bảng, chỉ ngắm cảnh (H)" aria-label="Ẩn hoặc hiện bảng">🙈</button>
+  </div>
+  <div class="pop panel" id="time-panel">
+    <div class="pop-title">Giờ và cảnh trời</div>
+    <button class="btn active" id="btn-time-live">🕒 Giờ thật trên máy bạn</button>
+    <button class="btn" id="btn-time-day">❄️ Buổi sáng</button>
+    <button class="btn" id="btn-time-sunset">🌅 Hoàng hôn</button>
+    <button class="btn" id="btn-time-aurora">🌌 Đêm cực quang</button>
+    <button class="btn" id="btn-time-noel">🎆 Đêm Noel, xem trước pháo hoa</button>
   </div>
   <div class="pop panel" id="gear-panel">
     <div class="pop-title">Biểu cảm</div>
@@ -110,35 +114,21 @@
     </div>
     <p class="note" id="room-note" role="status"></p>
   </div>
-  <div class="pop panel" id="set-panel">
-    <button class="btn active" id="btn-resume">▶️ Chơi tiếp</button>
-    <div class="pop-title">Góc nhìn <span>phím V</span></div>
-    <div class="pop-grid">
-      <button class="btn" data-view="follow">🎥 Theo dõi</button>
-      <button class="btn" data-view="third">🧍 Góc thứ 3</button>
-      <button class="btn" data-view="first">👀 Góc thứ 1</button>
-      <button class="btn" data-view="free">🕊️ Tự do</button>
-    </div>
-    <div class="pop-title">Hiển thị</div>
-    <button class="btn" id="btn-sounds">🔔 <span class="txt">Chuông, pháo hoa: Bật</span></button>
-    <button class="btn" id="btn-names" title="Khi nào hiện tên và lời thoại">🏷️ <span class="txt">Tên: Khi lại gần</span></button>
-    <div class="pop-title">Đồ họa máy bạn <span id="fps"></span></div>
-    <div class="pop-grid">
-      <button class="btn active" data-quality="auto" title="Tự chỉnh theo sức máy">⚙️ Tự động</button>
-      <button class="btn" data-quality="lite" title="Tắt bóng đổ, giảm độ nét">🍃 Nhẹ máy</button>
-      <button class="btn" data-quality="sharp" title="Vẽ nét gấp đôi">💎 Siêu nét</button>
-      <button class="btn" data-quality="max" title="Bật hết đèn, bóng đổ, tuyết, nhìn xa. Cần card đồ họa rời">🔥 Max hết</button>
-    </div>
-    <p class="fine">Chỉ đổi trên máy này, người khác trong phòng không bị ảnh hưởng.</p>
-    <div class="pop-title">Nhân vật</div>
-    <div class="pop-grid"><button class="btn" id="set-me">🧍 Đổi ngoại hình</button><button class="btn" id="set-home">⛩️ Về cổng làng</button></div>
-  </div>
 </div>
+
+<!-- cài đặt: các mục bên trong do js/21-settings.js dựng -->
+<div class="pop panel" id="set-panel" role="dialog" aria-label="Cài đặt">
+  <div class="set-head"><div class="set-title">⚙️ Cài đặt</div><button class="btn active" id="btn-resume">▶️ Chơi tiếp</button></div>
+  <div class="set-tabs" id="set-tabs" role="tablist"></div>
+  <div class="set-body" id="set-body"></div>
+  <div class="set-foot"><span class="fine">Chỉ đổi trên máy này</span><button class="btn" id="set-default">↺ Cài đặt mặc định</button></div>
+</div>
+<div id="fps" hidden></div>
 
 <div id="prompt">
   <div id="act-note"></div>
   <div class="acts"><button id="act-e" hidden><kbd>E</kbd><span></span></button><button id="act-f" hidden><kbd>F</kbd><span></span></button></div>
-  <div class="acts small"><button id="act-g" hidden><kbd>G</kbd><span>Đặt xuống</span></button><button id="act-x" hidden><kbd>X</kbd><span>Ném</span></button><button id="act-j" hidden><kbd>Space</kbd><span>⤴️ Nhảy</span></button></div>
+  <div class="acts small"><button id="act-g" hidden><kbd>G</kbd><span>Đặt xuống</span></button><button id="act-x" hidden><kbd>X</kbd><span>Ném</span></button><button id="act-b" hidden><kbd>B</kbd><span>Về lại người</span></button><button id="act-j" hidden><kbd>Space</kbd><span>⤴️ Nhảy</span></button></div>
 </div>
 <div id="menu" class="panel"><div class="insp-head"><div class="insp-title" id="menu-title"></div><button class="insp-close" id="menu-close" aria-label="Đóng">✕</button></div><div class="menu-list" id="menu-list"></div></div>
 <div id="maker" class="panel">
@@ -205,17 +195,17 @@
 <script>
 // Nạp từng file trong js/ theo thứ tự. Mỗi file nhỏ, trình duyệt nhớ lại được, sửa khu nào chỉ tải lại file khu đó.
 (function () {
-  var files = ['01-core', '02-sky', '03-build', '03b-rooms', '03c-house', '04-districts', '05-mountain', '06-town', '06b-icepark', '06c-rooms', '06d-sea', '06e-rail', '06f-channel', '06h-shops', '06i-homes', '06j-fair', '06k-wild', '07-forest', '08-nav', '09a-body', '09-people', '09b-things', '10-life', '11-family', '11b-travel', '11c-looks', '11d-shops', '11e-days', '12-spawn', '13-animals', '14-fireworks', '15-talk', '16-music', '17-play', '17b-skate', '17c-magic', '17d-shops', '17e-wild', '18-net', '18b-maker', '18c-chat', '17f-eggs', '19-sync', '19a-lens', '19b-view', '20-app'];
+  var files = ['01-core', '01b-see', '01c-options', '02-sky', '03-build', '03b-rooms', '03c-house', '04-districts', '05-mountain', '06-town', '06b-icepark', '06c-rooms', '06d-sea', '06e-rail', '06f-channel', '06h-shops', '06i-homes', '06j-fair', '06k-wild', '07-forest', '08-nav', '09a-body', '09-people', '09b-things', '10-life', '11-family', '11b-travel', '11c-looks', '11d-shops', '11e-days', '12-spawn', '13-animals', '14-fireworks', '15-talk', '16-music', '17-play', '17b-skate', '17c-magic', '17d-shops', '17e-wild', '18-net', '18b-maker', '18c-chat', '17f-eggs', '19-sync', '19a-lens', '19b-view', '20-app', '21-settings'];
   var bar = document.getElementById('boot-bar'), msg = document.getElementById('boot-msg'), i = 0;
   function fail(name) { msg.textContent = 'Thiếu hoặc lỗi file js/' + name + '.js. Nhớ tải lên đủ thư mục js/ và css/ rồi mở lại trang.'; }
   window.addEventListener('error', function (e) { if (!window.__villageReady && !window.__villageStop && e.message && msg && msg.isConnected) msg.textContent = 'Có lỗi khi dựng làng: ' + e.message; });
-  files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'js/' + f + '.js?v=12'; document.head.appendChild(l); }); // tải song song, chạy lần lượt
+  files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'js/' + f + '.js?v=13'; document.head.appendChild(l); }); // tải song song, chạy lần lượt
   function next() {
     bar.style.width = Math.round(i / files.length * 100) + '%'; if (i >= files.length || window.__villageStop) return;
     load(files[i++], 0);
   }
   function load(name, again) { // mạng rớt giữa chừng thì tự tải lại file đó, tối đa 4 lần
-    var s = document.createElement('script'); s.src = 'js/' + name + '.js?v=12' + (again ? '&r=' + again : ''); s.onload = next;
+    var s = document.createElement('script'); s.src = 'js/' + name + '.js?v=13' + (again ? '&r=' + again : ''); s.onload = next;
     s.onerror = function () { s.remove(); if (again < 4) { msg.textContent = 'Mạng chập chờn, đang tải lại…'; setTimeout(function () { load(name, again + 1); }, 400 * (again + 1)); } else fail(name); };
     document.body.appendChild(s);
   }

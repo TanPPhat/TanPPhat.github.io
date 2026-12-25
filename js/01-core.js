@@ -8,7 +8,6 @@ if (typeof THREE === 'undefined') { window.__villageStop = true; document.getEle
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const TAU = Math.PI * 2, WORLD = { x0: -190, z0: -208, size: 396 }, WX1 = WORLD.x0 + WORLD.size, WZ1 = WORLD.z0 + WORLD.size;
 const COARSE = window.matchMedia('(pointer: coarse)').matches;
-let MAXED = false; // the "Max" setting: everything drawn, at any distance
 
 let rnd = Math.random; // the sim only draws from rnd(), so a test run can be seeded
 function seedRandom(s) {

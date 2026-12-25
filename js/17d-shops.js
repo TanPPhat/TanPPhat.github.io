@@ -42,6 +42,12 @@ Object.assign(DO, {
 });
 function hearts(a, n = 26) { const y = a.rig.root.position.y; for (let i = 0; i < n; i++) spark(a.x + between(-0.4, 0.4), y + between(1.6, 2.4), a.z + between(-0.4, 0.4), between(-0.7, 0.7), between(0.8, 2.2), between(-0.7, 0.7), pick([FW.pink, FW.red, FW.gold]), time + between(0, 0.3), between(0.7, 1.5), between(0.14, 0.26), 1.2, 0.6, 0, rnd(), 0.4); fwPts.visible = true; }
 function dressSanta(on) { const was = net.look; if (on) { santa.was = was.slice(); net.look = was.map((v, i) => i === 5 ? OUTFITS.findIndex(o => o[0] === 'santa') : i === 6 ? 0 : v); } else { net.look = santa.was && !isSantaLook(santa.was) ? santa.was : was.map((v, i) => i === 5 ? 0 : v); } wearName(); saveMe(); introduce(); play.t = 0; }
+// B, wherever you are: out of the red suit or off the four hooves, back in your own clothes. The trunk still takes the suit as well
+const changed = () => player.hoof || isSanta(player);
+function backToMe() {
+  if (!changed()) return; if (player.aloft) return showToast('🛷 Đang bay mà! Xe đáp xuống rồi hẵng thay nha'); if (player.hoof) { turnDeer(false); return showToast('🧍 Về lại làm người rồi nè'); }
+  if (!player.seat && !player.ride) stopTask(); if (player.gear === 'gift') emptyHands(); dressSanta(false); if (upClose()) flashShot(); sparkle(player, 40); showToast('🧍 Cất bộ đồ đỏ, bạn về lại là bạn. Muốn mặc lại thì mở rương hoặc vào Đổi ngoại hình');
+}
 const isSantaLook = k => !!OUTFITS[k[5]] && OUTFITS[k[5]][0] === 'santa';
 function caughtGift(q) { // a parcel thrown to somebody: caught
   play.t = 0; setTimeout(() => { hearts(q); jingle(); if (q.isFriend) return; q.lookAt = player; q.lookT = 3; heyPlayer(q, isSanta(player) ? 'santa' : 'gift'); if (!net.guest && q.gear === 'none' && !q.seat) { setGear(q, 'box'); santa.held.push([q, 5]); } }, 620); if (q.isFriend) tellRoom('gift', { x: r2(q.x), z: r2(q.z), k: 'gift' }); else if (isSanta(player)) santa.to.add(q.id); showToast(`🤾 ${q.name} chụp gọn gói quà!`);

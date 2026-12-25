@@ -21,7 +21,7 @@ scene.add(sun, sun.target);
 // Lamps register here; only the few nearest the camera get a real light, so cost stays flat
 const LIGHT_SPOTS = [];
 function lightSpot(x, y, z, hex, power, range, flicker = 0) { const s = { x, y, z, color: lin(hex), power, range, flicker, used: false }; LIGHT_SPOTS.push(s); return s; }
-const LAMPS = COARSE ? 3 : 6, lightPool = []; function lampCount(n) { while (lightPool.length < n) { const l = new THREE.PointLight(0xffffff, 0, 20, 1.6); scene.add(l); lightPool.push({ l, spot: null, k: 0 }); } while (lightPool.length > n) { const p = lightPool.pop(); if (p.spot) p.spot.used = false; scene.remove(p.l); } } lampCount(LAMPS);
+const lightPool = []; function lampCount(n) { while (lightPool.length < n) { const l = new THREE.PointLight(0xffffff, 0, 20, 1.6); scene.add(l); lightPool.push({ l, spot: null, k: 0 }); } while (lightPool.length > n) { const p = lightPool.pop(); if (p.spot) p.spot.used = false; scene.remove(p.l); } } lampCount(LAMP_STEPS[OPT.lamps]);
 
 // ---- palettes, blended by the hour
 const SKY = {
@@ -94,7 +94,7 @@ const snowMat = new THREE.ShaderMaterial({
   fragmentShader: 'uniform float a; varying float o; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(1.0), (1.0 - smoothstep(0.25, 1.0, d)) * o * a); }'
 });
 function snowField() { const p = new Float32Array(SNOW_N * 3), k = new Float32Array(SNOW_N * 4); for (let i = 0; i < p.length; i++) p[i] = Math.random(); for (let i = 0; i < k.length; i++) k[i] = Math.random(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('k', new THREE.BufferAttribute(k, 4)); const m = new THREE.Points(g, snowMat); m.frustumCulled = false; m.raycast = NO_HIT; m.userData.noBake = true; scene.add(m); return m; }
-snowField(); let moreSnow = null;
+const snowPts = snowField(); let moreSnow = null;
 
 // ---- weather drifts between clear spells and thicker snow; the aurora only shows through a clear sky
 const weather = { snow: 0.45, wind: 0.4, wx: 0, wz: 0, fall: 0, flash: 0, flashCol: new THREE.Color() };
@@ -102,9 +102,9 @@ const glows = []; let skyT = 0, sunStep = -1;
 function updateSky(dt, t, camPos) {
   uT.value = t; const now = villageNow(), h = hourOf(now), xmas = now.getMonth() === 11 && (now.getDate() === 24 || now.getDate() === 25);
   const w = 0.5 + 0.5 * Math.sin(t * 0.011 + 0.6) * Math.cos(t * 0.0043 + 0.2), target = xmas ? 0.4 + w * 0.25 : 0.08 + smooth(clamp(w * 1.25 - 0.12, 0, 1)) * 0.92; const st = weather.storm > 0 ? Math.min(1, (weather.storm -= dt) / 5) : 0; weather.gust = damp(weather.gust || 0, st, 1.2, dt); weather.snow = damp(weather.snow, Math.max(target, weather.gust), weather.gust > 0.05 ? 1.6 : 0.25, dt); weather.wind = 0.35 + weather.gust * 1.7 + weather.snow * 0.9 + 0.35 * Math.sin(t * 0.21) * Math.sin(t * 0.083);
-  weather.fall += dt * 1.9; weather.wx += dt * weather.wind * 1.1; weather.wz += dt * weather.wind * 0.45; snowU.fall.value = weather.fall; snowU.wind.value.set(weather.wx, weather.wz); snowU.amount.value = 0.06 + weather.snow * 0.94 + weather.gust * 0.5; snowU.c.value.set(camPos.x * 0.5 + cam.at.x * 0.5, Math.max(camPos.y, cam.at.y) * 0.5 + cam.at.y * 0.5 + 4, camPos.z * 0.5 + cam.at.z * 0.5); snowU.px.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
-  scene.fog.density = (play.scope ? 0.0016 : (mode.fog || 0.0046) * (MAXED ? 0.74 : 1)) + (play.scope ? 0.004 : 0.017) * (weather.gust || 0); // the one and only place that sets it: two hands on it made the binoculars flash
-  if (weather.gust > 0.08 && !COARSE) { if (!moreSnow) moreSnow = snowField(); moreSnow.visible = true; } else if (moreSnow) moreSnow.visible = MAXED; // a blizzard needs twice the snow
+  weather.fall += dt * 1.9; weather.wx += dt * weather.wind * 1.1; weather.wz += dt * weather.wind * 0.45; snowU.fall.value = weather.fall; snowU.wind.value.set(weather.wx, weather.wz); snowU.amount.value = (0.06 + weather.snow * 0.94 + weather.gust * 0.5) * SNOWING[OPT.snow]; snowU.c.value.set(camPos.x * 0.5 + cam.at.x * 0.5, Math.max(camPos.y, cam.at.y) * 0.5 + cam.at.y * 0.5 + 4, camPos.z * 0.5 + cam.at.z * 0.5); snowU.px.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+  scene.fog.density = (play.scope ? 0.0016 : (mode.fog || 0.0046) * FOG_FAR[OPT.far]) + (play.scope ? 0.004 : 0.017) * (weather.gust || 0); // the one and only place that sets it: two hands on it made the binoculars flash
+  if (weather.gust > 0.08 && !COARSE) { if (!moreSnow) moreSnow = snowField(); moreSnow.visible = true; } else if (moreSnow) moreSnow.visible = OPT.snow === 3; snowPts.visible = OPT.snow > 0; // a blizzard needs twice the snow
   weather.flash = Math.max(0, weather.flash - dt * 2.6);
   skyT -= dt; if (skyT <= 0) { skyT = 0.2; blendSky(h, xmas); }
   hemi.intensity = mode.hi * (1 + weather.flash * 0.9); if (weather.flash > 0.01) hemi.color.copy(mode.hsLin).lerp(weather.flashCol, Math.min(0.7, weather.flash * 0.6)); else hemi.color.copy(mode.hsLin);
@@ -116,7 +116,7 @@ let cosy = 0; const COSY = [new THREE.Color(0.44, 0.35, 0.29), new THREE.Color(0
 function blendSky(h, xmas) {
   let i = 0; while (i < SKY_KEYS.length - 2 && h >= SKY_KEYS[i + 1][0]) i++; const [h0, a] = SKY_KEYS[i], [h1, b] = SKY_KEYS[i + 1], k = smooth(clamp((h - h0) / (h1 - h0), 0, 1)), A = SKY[a], B = SKY[b], mx = (p, q) => cA.setHex(p).lerp(cB.setHex(q), k), num = f => lerp(A[f], B[f], k);
   mode.top.copy(mx(A.top, B.top)); mode.mid.copy(mx(A.mid, B.mid)); mode.low.copy(mx(A.low, B.low)); scene.fog.color.copy(mx(A.fog, B.fog)); for (const f of ['hi', 'si', 'lamp', 'glow', 'ex', 'star']) mode[f] = num(f);
-  mode.hsLin = (mode.hsLin || new THREE.Color()).copy(mx(A.hs, B.hs)).convertSRGBToLinear(); mode.hgLin = (mode.hgLin || new THREE.Color()).copy(mx(A.hg, B.hg)).convertSRGBToLinear(); sun.color.copy(mx(A.sc, B.sc)).convertSRGBToLinear(); sun.intensity = mode.si * (1 - weather.snow * 0.18); renderer.toneMappingExposure = mode.ex * (1 - 0.52 * gloom); const oc = mode.cloud = smooth(clamp((weather.snow - 0.5) / 0.45, 0, 1)); mode.fog = 0.0036 + weather.snow * 0.0022 + oc * 0.0075; // a real snowfall comes with a low grey sky: no stars, no aurora, soft light, short sight
+  mode.hsLin = (mode.hsLin || new THREE.Color()).copy(mx(A.hs, B.hs)).convertSRGBToLinear(); mode.hgLin = (mode.hgLin || new THREE.Color()).copy(mx(A.hg, B.hg)).convertSRGBToLinear(); sun.color.copy(mx(A.sc, B.sc)).convertSRGBToLinear(); sun.intensity = mode.si * (1 - weather.snow * 0.18); renderer.toneMappingExposure = mode.ex * (1 - 0.52 * gloom) * OPT.bright / 100; const oc = mode.cloud = smooth(clamp((weather.snow - 0.5) / 0.45, 0, 1)); mode.fog = 0.0036 + weather.snow * 0.0022 + oc * 0.0075; // a real snowfall comes with a low grey sky: no stars, no aurora, soft light, short sight
   if (oc > 0) { cA.copy(scene.fog.color); const g = cA.r * 0.3 + cA.g * 0.59 + cA.b * 0.11; cB.setRGB(g * 0.96, g, g * 1.05); scene.fog.color.lerp(cB, oc * 0.7); mode.top.lerp(scene.fog.color, oc * 0.72); mode.mid.lerp(scene.fog.color, oc * 0.85); mode.low.lerp(scene.fog.color, oc * 0.92); sun.intensity *= 1 - oc * 0.5; mode.star *= 1 - oc; }
   // the sun crosses from east to west; after dusk the moon takes over, while the light is almost off
   const day = clamp((h - 6.0) / 12.0, 0, 1), an = day * Math.PI, up = h > 6.0 && h < 18.0; trueSun.set(Math.cos(an), 0.1 + 0.66 * Math.sin(an), 0.25 + 0.6 * Math.sin(an)).normalize(); skyMat.uniforms.sk.value = up ? Math.min(1, Math.sin(an) * 5) * (1 - oc * 0.92) : 0; skyMat.uniforms.sc.value.setHex(h < 9 || h > 15.5 ? 0xffb877 : 0xfff0cc);

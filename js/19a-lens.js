@@ -6,6 +6,16 @@
 // =========================================================
 const LENS = { built: false, homes: [], gates: [], loose: [], lows: [] };
 const TALL = { pillar: [6.4, 1], pillar934: [6.4, 1], 'clock-tower': [30, 0.95], lighthouse: [18, 0.9], container: [2.7, 1], 'arcade-wall': [3.4, 1], 'halt-wall': [3.2, 1] };
+// Cupboards, shelves, stoves, booths...: anything as tall as you and wider than a post is a wall to the camera too. Measured once, before the scene is merged
+const NOT_TALL = new Set(['pine', 'bigtree', 'wall', 'room-wall', 'ice-wall', 'home-tree', 'hall-tree', 'wheel', 'carousel', 'stairs', 'ramp', 'stage', 'gate', 'station-gate', 'park-gate', 'rock', 'hedge', 'fence', 'crane', 'tent', 'trail-fence', 'trail-bank', 'table', 'long-table', 'dining', 'picnic', 'counter', 'plant', 'planter', ...Object.keys(TALL)]);
+function measureTall() {
+  const all = [], box = new THREE.Box3(); scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.layers.mask === 1 && shown(o)) { box.setFromObject(o); all.push([(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2, box.max.x - box.min.x, box.max.z - box.min.z, box.min.y, box.max.y]); } });
+  for (const s of SOLIDS) {
+    const hx = s.hw || s.r, hz = s.hd || s.r; if (s.seg || NOT_TALL.has(s.tag) || Math.min(hx, hz) < 0.24 || Math.max(hx, hz) < 0.45) continue; const y = groundY(s.x, s.z); let top = 0, foot = 9;
+    for (const [x, z, w, d, lo, hi] of all) if (Math.abs(x - s.x) < hx && Math.abs(z - s.z) < hz && w < hx * 2 + 0.5 && d < hz * 2 + 0.5 && Math.max(w, d) > 0.4 && lo < y + 2) { top = Math.max(top, hi); foot = Math.min(foot, lo - y); }
+    if (top > y + 1.75 && foot < 1) s.tall = top;
+  }
+}
 function lensWalls() {
   LENS.built = true; const span = (a, b, y0, y1) => [Math.min(a.x, b.x), Math.max(a.x, b.x), y0, y1, Math.min(a.z, b.z), Math.max(a.z, b.z)];
   for (const r of ROOFS) {
@@ -24,7 +34,7 @@ function lensWalls() {
     const over = (x0, x1, z1, y) => { const s = span(toWorld(cx, cz, x0, D, H.f), toWorld(cx, cz, x1, D + z1, H.f), 0, 0); LENS.lows.push({ x0: s[0], x1: s[1], z0: s[4], z1: s[5], ceil: base + y }); }; if (H.o.awning) { over(-W + 0.3, a - 0.3, 1.2, 2.86); over(b + 0.3, W - 0.3, 1.2, 2.86); } if (H.o.porch) { const P = H.o.porch, w = P.w || H.doorW + 2; over(H.dx - w / 2, H.dx + w / 2, P.d || 2, (P.h || Math.min(3.15, H.h - 0.6)) - 0.06); }
     LENS.homes.push(h);
   }
-  for (const s of SOLIDS) { const t = TALL[s.tag]; if (t) { const hx = (s.hw || s.r) * t[1], hz = (s.hd || s.r) * t[1], y = terrainY(s.x, s.z); LENS.loose.push([s.x - hx, s.x + hx, y - 2, y + t[0], s.z - hz, s.z + hz]); } }
+  for (const s of SOLIDS) { const t = TALL[s.tag]; if (t) { const hx = (s.hw || s.r) * t[1], hz = (s.hd || s.r) * t[1], y = terrainY(s.x, s.z); LENS.loose.push([s.x - hx, s.x + hx, y - 2, y + t[0], s.z - hz, s.z + hz]); } else if (s.tall) { const hx = (s.hw || s.r) * 0.96, hz = (s.hd || s.r) * 0.96; LENS.loose.push([s.x - hx, s.x + hx, s.tall - 9, s.tall, s.z - hz, s.z + hz]); } }
 }
 // how far along a line until a box, made bigger by m on every side. A line that begins inside the extra rim only counts the box itself
 function boxAhead(x, y, z, dx, dy, dz, len, b, m) {
@@ -40,6 +50,14 @@ function wayFor(x, y, z, dx, dy, dz, len, m, ground = false) { // dx, dy, dz: a 
   }
   for (const b of lensAt) d = boxAhead(x, y, z, dx, dy, dz, d, b, m);
   if (ground) for (let s = 0.3, was = 0; s <= d + 0.3; was = s, s += 0.35) { const t = Math.min(s, d); if (y + dy * t < terrainY(x + dx * t, z + dz * t) + 0.3) { let a = was, b = t; for (let i = 0; i < 5; i++) { const c = (a + b) / 2; if (y + dy * c < terrainY(x + dx * c, z + dz * c) + 0.3) b = c; else a = c; } return Math.max(0, a); } }
+  return d;
+}
+// the same for the camera high above: the house you are in has its roof lifted off, so its own walls do not count
+function gatherOutside(x, y, z, R) { gather(x, z, R); for (let i = lensNear.length; i--;) { const h = lensNear[i]; if (x > h.x0 - 0.05 && x < h.x1 + 0.05 && z > h.z0 - 0.05 && z < h.z1 + 0.05 && y < h.top) lensNear.splice(i, 1); } if (lensNear.length) lensAt = lensAt.filter(b => !(x > b[0] - 4 && x < b[1] + 4 && z > b[4] - 4 && z < b[5] + 4 && b[3] - b[2] === 9)); }
+// and the eaves, porches and awnings that stick out over the street: only the camera above ever climbs past them
+function eavesFor(x, y, z, dx, dy, dz, len) {
+  let d = len; for (const h of lensNear) if (h.yc) d = boxAhead(x, y, z, dx, dy, dz, d, h.eave || (h.eave = [h.x0 - 0.9, h.x1 + 0.9, h.yc - 0.7, h.top, h.z0 - 0.9, h.z1 + 0.9]), 0.35);
+  for (const r of LENS.lows) if (x > r.x0 - len && x < r.x1 + len && z > r.z0 - len && z < r.z1 + len && !(x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && r.g && r.g.visible === false)) d = boxAhead(x, y, z, dx, dy, dz, d, r.slab || (r.slab = [r.x0 - 0.1, r.x1 + 0.1, r.ceil - 0.1, r.ceil + 0.6, r.z0 - 0.1, r.z1 + 0.1]), 0.35);
   return d;
 }
 // is this point inside something, and which building is it in

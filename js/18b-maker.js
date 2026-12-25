@@ -31,7 +31,7 @@ const KEEP = !DEBUG || new URLSearchParams(location.search).has('save');
 const recall = k => { if (!KEEP) return null; try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, remember = (k, v) => { if (KEEP) try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window */ } };
 const me = { tok: '', made: false, back: false }, HELD_ON = ['none', 'skates', 'skis', 'skisCarry', 'lantern', 'candle', 'book', 'trolley', 'trolleyFull', 'suitcase', ...Object.keys(KEEPSAKES)];
 const MAP = 'v10'; // raise it when houses move: a place kept from an older map may lie inside a wall today
-function saveMe() { remember('lang.ban', { n: net.name, c: net.coat, k: net.look, id: me.tok, made: me.made ? 1 : 0, s: me.santa ? 1 : 0 }); }
+function saveMe() { remember('lang.ban', { n: net.name, c: net.coat, k: net.look, id: me.tok, made: me.made ? 1 : 0, s: me.santa ? 1 : 0, ...(isSantaLook(net.look) && santa.was ? { w: santa.was } : {}) }); } // w: what is worn under the red suit
 let keptAt = 0;
 function keepPlace(now = false) { // every few seconds, and when the page goes away
   const t = performance.now(); if (!KEEP || !now && t - keptAt < 4000 || maker.on && !me.made) return; keptAt = t; const n = player, s = n.seat && n.seat.ap ? n.seat.ap : n, g = GOODS[n.gear] || HELD_ON.includes(n.gear) ? n.gear : 'none';

@@ -232,6 +232,6 @@ body:not(.flying) .zone-bar { display: none; }
 .hud-left, .hud-right, #prompt, #menu, #inspector, #set-panel, #maker, #toast, .zone-bar, #labels-layer .tag-in { zoom: var(--ui, 1); }
 @media (max-width: 680px) {
   #set-panel { width: calc((100vw - 16px) / var(--ui, 1)); height: calc((100vh - 16px) / var(--ui, 1)); height: calc((100dvh - 16px) / var(--ui, 1)); } #set-panel.open { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr) auto; } .set-head, .set-tabs, .set-body, .set-foot { grid-column: 1; grid-row: auto; }
-  .set-tabs { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding: 8px; scrollbar-width: none; } .set-row { flex-wrap: wrap; gap: 9px; } .set-row.flip { flex-wrap: nowrap; } .seg { flex: 1 1 100%; flex-wrap: wrap; } .set-slide { flex: 1 1 100%; } .seg button { padding: 10px 12px; }
+  .set-tabs { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding: 8px; scrollbar-width: none; } .set-row { flex-wrap: wrap; gap: 9px; } .set-row.flip, .set-row.push { flex-wrap: nowrap; } .seg { flex: 1 1 100%; flex-wrap: wrap; } .set-slide { flex: 1 1 100%; } .seg button { padding: 10px 12px; }
 }
 @media (max-height: 520px) and (min-width: 681px) { .set-head { padding: 8px 14px; } .set-tabs button { padding: 7px 10px; } }

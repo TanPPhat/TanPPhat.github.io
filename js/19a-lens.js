@@ -53,7 +53,13 @@ function wayFor(x, y, z, dx, dy, dz, len, m, ground = false) { // dx, dy, dz: a 
   return d;
 }
 // the same for the camera high above: the house you are in has its roof lifted off, so its own walls do not count
-function gatherOutside(x, y, z, R) { gather(x, z, R); for (let i = lensNear.length; i--;) { const h = lensNear[i]; if (x > h.x0 - 0.5 && x < h.x1 + 0.5 && z > h.z0 - 0.5 && z < h.z1 + 0.5 && y < h.top) lensNear.splice(i, 1); } if (lensNear.length) lensAt = lensAt.filter(b => !(x > b[0] - 4 && x < b[1] + 4 && z > b[4] - 4 && z < b[5] + 4 && b[3] - b[2] === 9)); }
+function gatherOutside(x, y, z, R) { gather(x, z, R); for (let i = lensNear.length; i--;) { const h = lensNear[i]; if (x > h.x0 - 0.05 && x < h.x1 + 0.05 && z > h.z0 - 0.05 && z < h.z1 + 0.05 && y < h.top) lensNear.splice(i, 1); } if (lensNear.length) lensAt = lensAt.filter(b => !(x > b[0] - 4 && x < b[1] + 4 && z > b[4] - 4 && z < b[5] + 4 && b[3] - b[2] === 9)); }
+// and the eaves, porches and awnings that stick out over the street: only the camera above ever climbs past them
+function eavesFor(x, y, z, dx, dy, dz, len) {
+  let d = len; for (const h of lensNear) if (h.yc) d = boxAhead(x, y, z, dx, dy, dz, d, h.eave || (h.eave = [h.x0 - 0.9, h.x1 + 0.9, h.yc - 0.7, h.top, h.z0 - 0.9, h.z1 + 0.9]), 0.35);
+  for (const r of LENS.lows) if (x > r.x0 - len && x < r.x1 + len && z > r.z0 - len && z < r.z1 + len && !(x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1 && r.g && r.g.visible === false)) d = boxAhead(x, y, z, dx, dy, dz, d, r.slab || (r.slab = [r.x0 - 0.1, r.x1 + 0.1, r.ceil - 0.1, r.ceil + 0.6, r.z0 - 0.1, r.z1 + 0.1]), 0.35);
+  return d;
+}
 // is this point inside something, and which building is it in
 const lensIn = (x, y, z, m) => { const hit = b => x > b[0] - m && x < b[1] + m && y > b[2] - m && y < b[3] + m && z > b[4] - m && z < b[5] + m; return lensAt.some(hit) || lensNear.some(h => h.boxes.some(hit)); }, homeOf = (x, y, z) => lensNear.find(h => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1 && y < h.top);
 // the ceiling over somebody's head, or none

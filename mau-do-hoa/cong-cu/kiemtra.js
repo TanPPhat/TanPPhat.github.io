@@ -1,0 +1,9 @@
+// các mức xa gần đứng cạnh nhau, và đo tốc độ
+(async()=>{const X=await require('./thu')({W:+process.argv[3]||1200,H:+process.argv[4]||800,giay:12});if(process.env.GL2)console.log('WebGL2',X.T&&X.T.r.capabilities.isWebGL2);if(!X.T){console.log(X.errs);process.exit(1)}const S=X.T.S;S.tuXoay=false;const m=process.argv[2];
+if(m==='muc'){let i=0;for(const x of ['nguoi','skin']){X.bam('fXem',x);X.bam('fKieu','moi');X.bam('fGoc','Cả người');S.xa=+process.argv[5]||5;for(const l of [1,2,3]){X.bam('fMuc',l);X.khung(14);X.chup(`/tmp/l${++i}.jpg`);console.log(x,l,X.d.getElementById('so').textContent)}}}
+if(m==='nha'){X.bam('fXem','nha');X.bam('fKieu','moi');S.xa=26;for(const l of [0,1,2]){X.bam('fMuc',l);X.khung(14);X.chup(`/tmp/h${l}.jpg`);}}
+if(m==='di'){X.bam('fDi',1);for(let i=0;i<4;i++){X.khung(i?5:12);X.chup(`/tmp/d${i}.jpg`)}}
+if(m==='do'){const k=await X.T.doMay(()=>{},10);console.log(JSON.stringify(k));for(const p of ['cu','moi']){X.T.moDong(p);X.T.buoc(.016);X.chup(`/tmp/do-${p}.jpg`)}X.T.moDong(null)}
+if(m==='hep'){X.khung(12);X.chup('/tmp/hep.jpg');X.bam('fXem','nha');X.khung(3);X.chup('/tmp/hep2.jpg')}
+if(m==='nut'){X.w.GIAY=3;X.d.getElementById('do').click();for(let i=0;i<200&&!X.d.getElementById('kq').open;i++)await new Promise(f=>setTimeout(f,200));console.log(X.d.getElementById('kq').textContent,X.d.getElementById('do').textContent);X.khung(3);const c=X.d.getElementById('c'),ev=(t,o)=>{const e=new X.w.MouseEvent(t,{bubbles:true,cancelable:true,...o});e.pointerId=1;c.dispatchEvent(e)};const y=S.yaw;ev('pointerdown',{clientX:100,clientY:100,buttons:1});ev('pointermove',{clientX:200,clientY:120,buttons:1});ev('pointerup',{});console.log('xoay',y,'->',S.yaw);const z=S.xa;const w=new X.w.WheelEvent('wheel',{deltaY:-100,cancelable:true});c.dispatchEvent(w);console.log('gần',z,'->',S.xa)}
+for(const e of [...new Set(X.errs)])console.log('LỖI',e.slice(0,300));process.exit(0)})()

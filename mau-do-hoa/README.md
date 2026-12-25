@@ -1,6 +1,33 @@
 # Mẫu đồ họa mới cho làng NomNom
 
-**Trạng thái: bản mẫu lần 2 (25/12), chờ duyệt. Chưa gắn vào game.** Nhánh `mau-do-hoa-moi`, chỉ thêm thư mục này, không sửa file nào của game.
+**Trạng thái: TẠM HOÃN từ 25/12/2026. Bản mẫu lần 2, chưa được duyệt, chưa gắn vào game.** Nhánh `mau-do-hoa-moi`, chỉ thêm thư mục này, không sửa file nào của game.
+
+## Tạm hoãn từ 25/12/2026
+
+Chủ dự án tạm dừng phát triển thêm, làm tiếp khi có tin nhắn mới. **Kiểu đồ họa này chưa được duyệt cho cả làng**, nên chưa gộp và chưa gắn vào game.
+
+**Đã xong (mẫu lần 2):** Người Gửi Thư, skin áo phao thám hiểm, Lò Bánh Gừng (ngoài, lưng nhà, bên trong), sân trung tâm lát đá, trang so sánh cũ và mới.
+
+**Khi làm tiếp, theo thứ tự:**
+1. Kéo `main` mới nhất vào nhánh này trước, kể cả phần ngồi thấp và bò (PR số 5) nếu đã gộp. Phần đó cần thử lại vì khớp vai và tay ở đây đã đổi chỗ.
+2. Hỏi lại chủ dự án: đây đã là kiểu muốn cho cả làng chưa?
+3. Sửa nốt mẫu: nếp nhăn quanh miệng khi nhìn gần; kẹo mút ngoài cửa sổ còn góc cạnh khi nhìn từ trong tiệm; trong tiệm nặng hơn bản cũ; cây thông và đống lửa trên sân mới là đồ đứng tạm.
+4. Được duyệt thì mới gắn vào game, rồi làm các nhân vật, skin, nhà, đường phố, mặt đất và hồ còn lại.
+
+**Số đo** (1280×720, vẽ bằng phần mềm, không có card đồ họa): sân 40 người và 4 nhà 204 ms cũ, 214 ms mới; trong tiệm 61 ms cũ, 108 ms mới; nhìn cả sân 76 ms cũ, 89 ms mới. Chưa xem trong trình duyệt thật.
+
+**Gói lại trang mẫu từ bản tải về mới tinh** (không phải nướng lại mô hình):
+
+```
+cd mau-do-hoa/cong-cu && npm install
+cp -r ../mo-hinh ra
+node xuatcu.js            # Linux không màn hình: xvfb-run -a node xuatcu.js
+node dongtrang.js         # dist/ là trang tách tệp, dist-mot/index.html là trang một tệp
+```
+
+Rồi chép `index.html`, `ma`, `mo-hinh` trong `dist/` đè lên `mau-do-hoa/`.
+
+## Xem mẫu
 
 Mở `index.html` (qua máy chủ web, ví dụ `npx serve`) để xoay, phóng to, đổi ngày / chiều / tối, xem cũ và mới cạnh nhau, và bấm **Đo máy này** để so tốc độ trên máy của bạn.
 

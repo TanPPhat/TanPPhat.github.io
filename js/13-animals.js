@@ -53,6 +53,7 @@ const furMat = boneMat.clone(); furMat.onBeforeCompile = sh => {
   sh.fragmentShader = 'varying vec4 vCoat;\nvarying vec3 vRest;\nfloat hairH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat hair(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(hairH(i), hairH(i + vec3(1, 0, 0)), f.x), mix(hairH(i + vec3(0, 1, 0)), hairH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hairH(i + vec3(0, 0, 1)), hairH(i + vec3(1, 0, 1)), f.x), mix(hairH(i + vec3(0, 1, 1)), hairH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }\n' + sh.fragmentShader
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vCoat.w < 0.0 ? 0.16 : mix(0.62, 0.95, vCoat.w);')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vCoat.w > 0.5) { float hz = length(vViewPosition), hf = smoothstep(11.0, 3.5, hz); if (hf > 0.0) { vec3 hd = normalize(vCoat.xyz + vec3(0.0001)), hp = vRest * 105.0; hp -= hd * dot(hp, hd) * 0.8; diffuseColor.rgb *= 1.0 + hf * ((hair(hp) - 0.5) * 0.2 + (hair(hp * 0.4 + 7.0) - 0.5) * 0.1); } diffuseColor.rgb *= 1.0 + 0.45 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5); }');
+  seePast(sh, SEE.folk);
 };
 // everything that sits on the skin: eyes, ears, nose, antlers, hooves. Pieces are given for one side and drawn for both
 class Coat {

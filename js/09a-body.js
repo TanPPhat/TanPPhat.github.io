@@ -48,6 +48,7 @@ if (vFab.x > 0.5) { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition), r1 
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 if (vFab.x > 0.5) { float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6), k = 1.0 + rim * fSheen * 1.3; reflectedLight.directDiffuse *= k; reflectedLight.indirectDiffuse *= k;
 if (fSkin > 0.5) { float l = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)) / max(0.02, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))); reflectedLight.directDiffuse *= mix(vec3(1.35, 0.94, 0.84), vec3(1.0), smoothstep(0.0, 0.45, l)); reflectedLight.indirectDiffuse *= vec3(1.1, 0.985, 0.94); reflectedLight.directSpecular *= 0.6; } }`);
+  seePast(sh, SEE.folk);
 };
 const linMemo = new Map(), linOf = h => { let c = linMemo.get(h); if (!c) linMemo.set(h, c = lin(h)); return c; }, mixC = new THREE.Color(), blend = (a, b, u) => { const c = mixC.setHex(a), r = b >> 16 & 255, g = b >> 8 & 255, l = b & 255; return Math.round((c.r + (r / 255 - c.r) * u) * 255) << 16 | Math.round((c.g + (g / 255 - c.g) * u) * 255) << 8 | Math.round((c.b + (l / 255 - c.b) * u) * 255); };
 // dyed wool, not plastic: strong colours are pulled back to what a dyer could make. most: how strong one may be

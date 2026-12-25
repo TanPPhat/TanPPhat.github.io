@@ -175,10 +175,10 @@ function updateTags() {
 // one material per texture and finish: colour and glow both travel with the vertices
 const baked = {};
 function bakedMat(u) {
-  const k = u.tex + '|' + u.flat + '|' + u.shiny; if (baked[k]) return baked[k];
+  const k = u.tex + '|' + u.flat + '|' + u.shiny + (u.prop ? '|prop' : ''); if (baked[k]) return baked[k];
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: u.tex ? TEX[u.tex] : null, flatShading: u.flat, roughness: u.shiny ? 0.32 : 0.82, metalness: u.shiny ? 0.45 : 0.02 });
   m.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec3 emi;\nvarying vec3 vEmi;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmi = emi;'); sh.fragmentShader = 'varying vec3 vEmi;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEmi;'); };
-  return (baked[k] = m);
+  if (u.prop) { const paint = m.onBeforeCompile; m.onBeforeCompile = sh => { paint(sh); seePast(sh, SEE.prop); }; } return (baked[k] = m);
 }
 function mergeMeshes(list, u, inv) { // inv: world -> local space of the group the merged mesh will live in
   const v = new THREE.Vector3(), nm = new THREE.Matrix3(), M4 = new THREE.Matrix4(), p = [], n = [], c = [], e = [], t = [], ix = [];
@@ -189,6 +189,8 @@ function mergeMeshes(list, u, inv) { // inv: world -> local space of the group t
   }
   const G = new THREE.BufferGeometry(), set = (k, a, s) => a.length && G.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); set('position', p, 3); set('normal', n, 3); set('color', c, 3); set('emi', e, 3); set('uv', t, 2); G.setIndex(ix); return G;
 }
+// lamp posts, signs, chairs, crates...: small, and not part of a building. Only these may thin out in front of the camera (01b-see.js)
+const propBox = new THREE.Box3(), isProp = o => { propBox.setFromObject(o); const { min: a, max: b } = propBox, x = (a.x + b.x) / 2, z = (a.z + b.z) / 2; return b.x - a.x < 1.7 && b.z - a.z < 1.7 && b.y - terrainY(x, z) > 0.5 && !ROOFS.some(r => r.ceil && x > r.x0 - 1.3 && x < r.x1 + 1.3 && z > r.z0 - 1.3 && z < r.z1 + 1.3 && !(x > r.x0 + 1 && x < r.x1 - 1 && z > r.z0 + 1 && z < r.z1 - 1 && b.y < r.ceil - 0.5)); };
 const picks = [];
 function bakeStatics() {
   scene.updateMatrixWorld(true); const at = new THREE.Vector3();
@@ -201,8 +203,8 @@ function bakeStatics() {
   (function visit(o, click, dyn) {
     if (people.has(o)) return; click = click || !!o.userData.clickInfo; dyn = dyn || !!o.userData.dyn; const u = o.material && o.material.userData;
     if (o.isMesh && !o.userData.dyn && (o.material === glassMat || (!o.userData.noBake && u.bake)) && !(CLOCK.face === o.material)) {
-      const glass = o.material === glassMat, kind = glass ? 'glass' : u.tex + '|' + u.flat + '|' + u.shiny + '|' + o.castShadow;
-      if (!dyn) { const e = o.matrixWorld.elements; add(Math.floor((e[12] - WORLD.x0) / 84) + ',' + Math.floor((e[14] - WORLD.z0) / 84) + '|' + kind, o, glass ? null : u, null, click); }
+      const glass = o.material === glassMat, prop = !glass && !dyn && isProp(o), kind = glass ? 'glass' : u.tex + '|' + u.flat + '|' + u.shiny + '|' + o.castShadow + (prop ? '|prop' : '');
+      if (!dyn) { const e = o.matrixWorld.elements; add(Math.floor((e[12] - WORLD.x0) / 84) + ',' + Math.floor((e[14] - WORLD.z0) / 84) + '|' + kind, o, glass ? null : prop ? { ...u, prop } : u, null, click); }
       else if (o.parent.isGroup && !o.parent.userData.loose && !glass) add(o.parent.uuid + '|' + kind, o, u, o.parent, click); // a roof, a door leaf, a quilt: rigid, so its parts become one
     } else if (o.isSprite && !dyn && !o.userData.own && !live.has(o) && o.material.blending === THREE.AdditiveBlending) halos.push(o);
     for (const c of o.children) visit(c, click, dyn);
@@ -299,15 +301,15 @@ const cullF = new THREE.Frustum(), cullM = new THREE.Matrix4(), cullS = new THRE
 for (const a of [...actors, ...BEASTS]) a.rig.root.updateMatrixWorld = function (f) { if (this.visible) protoUpdate.call(this, f); };
 function cullCrowd() {
   camera.updateMatrixWorld(); cullF.setFromProjectionMatrix(cullM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const r = 1.8 + 1.5 / Math.max(0.3, SUN_DIR.y);
-  for (const a of actors) { const p = a.rig.root.position; cullS.center.set(p.x, p.y + 1.2, p.z); cullS.radius = r; const see = cullF.intersectsSphere(cullS) && !inTheWay(a); if (see && !a.rig.root.visible) animate(a, 0.5, time); a.rig.root.visible = see; if (see) { const c = camera.position, far = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; a.rig.body.castShadow = MAXED || far < 3600 || play.scope && dist2D(a, cam.at) < 40; } }
+  for (const a of actors) { const p = a.rig.root.position; cullS.center.set(p.x, p.y + 1.2, p.z); cullS.radius = r; const see = cullF.intersectsSphere(cullS); if (see && !a.rig.root.visible) animate(a, 0.5, time); a.rig.root.visible = see; if (see) { const c = camera.position, far = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; a.rig.body.castShadow = MAXED || far < 3600 || play.scope && dist2D(a, cam.at) < 40; } }
   for (const a of BEASTS) { const o = a.rig.root; if (!o.visible) continue; cullS.center.copy(o.position); cullS.radius = r; o.visible = cullF.intersectsSphere(cullS); }
 }
 
-let time = 0, shadowT = 1;
+let time = 0;
 function simulate(dt) { time += dt; updateTrain(dt); updatePlayer(dt); moveFriends(dt); updateVillage(dt); carryRiders(dt); updateItems(dt); updateDrifts(dt); }
 function tick(dt) {
   net.drawn = performance.now();  simulate(dt); for (const a of actors) if (a.rig.root.visible || a.isPlayer) animate(a, dt, time); else { placeBody(a, dt); if (a.wave > 0) a.wave -= dt; }
-  updateProps(dt, time); updateClock(dt, time); updateAnimals(dt, time); updateCamera(dt); cullCrowd(); cullSmall(dt); drawSteam(); updateFest(dt, time); updateSky(dt, time, camera.position); updateLights(dt, time); shadowT += dt; renderer.shadowMap.autoUpdate = false; if (lite ? (odd = !odd) : shadowT > 0.0125) { shadowT = 0; renderer.shadowMap.needsUpdate = true; } // sixty shadows a second are enough on a fast screen
+  updateProps(dt, time); updateClock(dt, time); updateAnimals(dt, time); updateCamera(dt); cullCrowd(); cullSmall(dt); drawSteam(); updateFest(dt, time); updateSky(dt, time, camera.position); updateLights(dt, time); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; // every picture has its own shadows: one that is a frame old flickers on whoever moves
   renderer.render(scene, camera); updateTags(); refreshInspector(); updateHud(dt);
 }
 // The screen shows pictures at an even beat, but the browser reports it with a little noise, and noise in the step is what the eye sees as shaking. So the beat is
@@ -321,7 +323,7 @@ function frame(now) {
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
 { let q = 0; try { q = Math.max(0, QUALITY.findIndex(k => k[0] === localStorage.getItem('lang.net'))); } catch (e) { /* private window */ } setQuality(q, false); }
-lightFlames(); measureTops(); unflicker(scene); bakeStatics(); comeBack(); startNet(); { const v = recall('lang.goc2'); if (v === 'first' || v === 'third') setView(v, false); } markTime(vclock.live ? 'live' : ''); updateCamera(1); blendSky(hourOf(villageNow()), false);
+lightFlames(); measureTops(); measureTall(); unflicker(scene); bakeStatics(); comeBack(); startNet(); { const v = recall('lang.goc2'); if (v === 'first' || v === 'third') setView(v, false); } markTime(vclock.live ? 'live' : ''); updateCamera(1); blendSky(hourOf(villageNow()), false);
 if (DEBUG) window.__v = { BEASTS, BIRDS, OWL, skein, startShow, flySleigh, launch, show12, FW, fwPts, crumbs, banner, THREE, tick, scene, camera, renderer, cam, actors, npcs, player, SOLIDS, SPOTS, SEATS, badPlaces, simStats, clearance, segClear, snapGoal, findPath, goTo, simulate, seedRandom, village, cafe, seek, SLED, RAMPS, rampAt, iceAt, inRun, CONES, tall, PARK_RUNS, PARK_LOOPS, downRun, flight, BODY_R, NAV_R, groundY, reach, cost, GN, posX, posZ, setVillageTime, useRealTime, villageNow, weather, mode, fest, fam, net, play, music, SONGS, TRACKS, makeSynth, ITEMS, DRIFTS, addItem, layDown, throwIt, chooseMenu, topAt, GOODS, mess, BINS, choices, act, errand, emote, DO, sync, PLACES, placeIx, world, roomPulse, toLive, toPuppets, LOOKOUT, FEAST, vclock, TABLES, STALLS, keys, lightPool, coplanarPairs, setGear, book, ACTS, BEDS, CLOCK, trailAt, terrainY, slopeAt, POSES, updateSky, say, setFollow, setView, stick, upClose, openWay, houseAt, lens, hop, setQuality, setRatio, goSit, playerGo, toggleSit, updateCamera, animate, LIGHT_SPOTS, ROOFS, onRoad, CAST, HIDES, perform, freeAll, get time() { return time; } };
 if (!new URLSearchParams(location.search).has('noloop')) requestAnimationFrame(frame);
 $('boot').classList.add('done'); setTimeout(() => $('boot').remove(), 700); window.__villageReady = true;

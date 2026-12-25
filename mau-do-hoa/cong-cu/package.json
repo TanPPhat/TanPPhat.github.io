@@ -1,0 +1,14 @@
+{
+  "name": "mau-do-hoa-cong-cu",
+  "private": true,
+  "description": "Công cụ dựng mẫu đồ họa mới cho làng NomNom (chỉ chạy khi cần làm lại mô hình, trang không cần tới)",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "gl": "^8.1.6",
+    "gl9": "npm:gl@9.0.0-rc.9",
+    "jsdom": "^31.3.0",
+    "meshoptimizer": "^1.3.0",
+    "three": "0.128.0",
+    "watlas": "^1.0.1"
+  }
+}

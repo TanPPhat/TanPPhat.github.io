@@ -6,7 +6,7 @@
 //              comes with their pose, 'duck' or 'crawl', so nothing new travels between the computers
 //     a.flat   0..1: down on the elbows, under a table
 //     The poses are worked out from the joints and their lengths (L1, L2, ARM), never from the look of a body, so another body can be put on the same bones.
-//     Who crawls is long and flat instead of tall and round: creep() keeps head and feet out of the walls and lets them in under tables (measureGaps()).
+//     Who crawls is long and flat instead of tall and round: fit() keeps head and feet out of the walls and lets them in under tables (measureGaps()).
 // =========================================================
 const LOW_SPEED = [8, 2.7, 1.45], CRAWL = { room: 0.7, r: 0.29 }; // room: how high a crawling body is under a table
 const LOW_WHY = { trolley: 'Đang đẩy xe hành lý, bấm G để xe lại đã nha', skates: 'Đang mang giày trượt, bấm G cởi ra đã nha', skis: 'Đang mang ván trượt, bấm G tháo ra đã nha', hands: 'Tay đang bận bưng đồ, bấm G đặt xuống rồi hẵng bò nha', stairs: 'Trên cầu thang thì ngồi thấp thôi nha' };
@@ -32,7 +32,7 @@ const tucked = a => a.low > 1 && !a.deck && !!slabOver(a.x, a.z, BODY_R - 0.03),
 const atStairs = a => LOFT.inside(a.x, a.z) && (a.deck === 1 || a.deck !== 2 && dist2D(a, LOFT.foot) < 1.5 || a.deck === 2 && dist2D(a, LOFT.top) < 1.2); // on the stairs, or about to be: a crouch at most, and the head may lean over the next step
 // Where a body that wants to be at (x, z) ends up. The head in front pushes back as well, so no wall ever comes between the eyes and the feet, and on hands and knees so do the feet
 function fit(a, x, z, over = 0, list = null) {
-  if (!a.low) return resolveSolids(x, z, BODY_R, over, list); const u = Math.min(1, a.low), k = clamp(a.low - 1, 0, 1), ends = [[lerp(0.3 * u, 0.68, k), lerp(0.36, 0.32, k)]], s = Math.sin(a.yaw), c = Math.cos(a.yaw), under = !list && (k > 0.6 || tucked(a)), at = (px, pz, r) => resolveSolids(px, pz, r, over, list || (under ? lowSolids(px, pz) : null)), r = under ? CRAWL.r : lerp(BODY_R, CRAWL.r, k); let p = at(x, z, r); if (k) ends.push([-0.75 * k, 0.28]);
+  if (!a.low) return resolveSolids(x, z, BODY_R, over, list); const u = Math.min(1, a.low), k = clamp(a.low - 1, 0, 1), ends = [[lerp(0.3 * u, 0.68, k), lerp(0.36, lerp(0.42, 0.32, a.flat || 0), k)]], s = Math.sin(a.yaw), c = Math.cos(a.yaw), under = !list && (k > 0.6 || tucked(a)), at = (px, pz, r) => resolveSolids(px, pz, r, over, list || (under ? lowSolids(px, pz) : null)), r = under ? CRAWL.r : lerp(BODY_R, CRAWL.r, k); let p = at(x, z, r); if (k) ends.push([-0.75 * k, 0.28]);
   for (let i = 0; i < 3; i++) { let off = 0; for (const [d, q] of ends) { const ex = p.x + s * d, ez = p.z + c * d, e = atStairs(a) ? { x: ex, z: ez } : at(ex, ez, q); off += Math.abs(e.x - ex) + Math.abs(e.z - ez); p = { x: p.x + e.x - ex, z: p.z + e.z - ez }; } p = at(p.x, p.z, r); if (off < 0.004) break; } return p;
 }
 

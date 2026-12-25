@@ -3,27 +3,27 @@ const { clamp, lerp, sst, len3, sph, ell, cone, box, smin, smax } = require('./k
 const EY = [0.0672, 0.180, 0.1025], ER = 0.0500; // tâm và bán kính nhãn cầu
 const HW = 0.0405; // nửa bề ngang khe mắt
 // mép mí trên và dưới: độ cao theo hoành độ quanh nhãn cầu (u: -1 khóe trong, 1 khóe ngoài)
-const lidTop = u => 0.0172 * pow(max(0, 1 - pow(abs(u + 0.04), 2.4)), 0.60) + 0.0040 * u, lidBot = u => -0.0168 * pow(max(0, 1 - pow(abs(u - 0.12), 2.5)), 0.75) + 0.0040 * u;
+const lidTop = u => 0.0188 * pow(max(0, 1 - pow(abs(u + 0.04), 2.4)), 0.60) + 0.0040 * u, lidBot = u => -0.0168 * pow(max(0, 1 - pow(abs(u - 0.12), 2.5)), 0.75) + 0.0040 * u;
 function openEye(ax, y) { const u = (ax - EY[0]) / HW, v = y - EY[1]; if (abs(u) >= 0.985) return Math.hypot((abs(u) - 0.985) * HW, max(0, abs(v - 0.004 * u) - 0.001)) + 0.0004; return max(v - lidTop(u), lidBot(u) - v) * 0.8; } // âm: bên trong khe mắt
 const g = (v, c, w) => { v = (v - c) / w; return exp(-v * v); };
-const mouthY = ax => 0.0640 + 5.6 * ax * ax; // đường khép môi, khóe nhếch lên một chút
+const mouthY = ax => 0.0690 + 5.0 * ax * ax; // đường khép môi, khóe nhếch lên một chút
 function lips(ax, y) { // độ nhô của môi so với mặt
   const u = ax / 0.037, end = pow(max(0, 1 - u * u), 0.6), my = mouthY(ax), v = y - my, bow = 0.0098 + 0.0016 * g(ax, 0.0095, 0.006) - 0.0016 * g(ax, 0, 0.0045), up = v > 0 && v < bow ? pow(sin(Math.PI * v / bow), 0.7) : 0, lw = 0.0125, lo = v < 0 && v > -lw ? pow(sin(Math.PI * -v / lw), 0.7) : 0;
-  return end * (0.0058 * up + 0.0078 * lo) - 0.0052 * g(v, 0, 0.0019) * sst(0.042, 0.035, ax) - 0.0030 * g(ax, 0.0400, 0.0035) * g(v, 0.0005, 0.0035) + 0.0030 * g(ax, 0.050, 0.008) * g(v, 0.002, 0.010); }
+  return end * (0.0042 * up + 0.0058 * lo) - 0.0042 * g(v, 0, 0.0019) * sst(0.042, 0.035, ax) - 0.0030 * g(ax, 0.0400, 0.0035) * g(v, 0.0005, 0.0035) + 0.0014 * g(ax, 0.050, 0.010) * g(v, 0.002, 0.010); }
 function head(x, y, z) { const ax = abs(x), sx = sqrt(x * x + 1.6e-4);
   let d = ell(x, y, z, 0, 0.250, -0.026, 0.166, 0.172, 0.186); // sọ
-  d = smin(d, ell(x, y, z, 0, 0.146, 0.022, 0.134, 0.128, 0.130), 0.07); // mặt
-  d = smin(d, cone(sx, y, z, 0.084, 0.088, 0.004, 0.034, 0.030, 0.010, 0.090, 0.028), 0.055); // hàm
-  d = smin(d, ell(x, y, z, 0, 0.010, 0.100, 0.040, 0.030, 0.028), 0.050); // cằm
-  d = smin(d, ell(sx, y, z, 0.073, 0.112, 0.092, 0.050, 0.040, 0.045), 0.055); // má
+  d = smin(d, ell(x, y, z, 0, 0.148, 0.022, 0.122, 0.122, 0.132), 0.07); // mặt
+  d = smin(d, cone(sx, y, z, 0.074, 0.094, 0.004, 0.030, 0.024, 0.026, 0.094, 0.026), 0.050); // hàm
+  d = smin(d, ell(x, y, z, 0, 0.021, 0.107, 0.036, 0.026, 0.028), 0.040); // cằm
+  d = smin(d, ell(sx, y, z, 0.064, 0.118, 0.092, 0.044, 0.042, 0.040), 0.070); // má
   d = smin(d, cone(sx, y, z, 0.020, 0.226, 0.146, 0.012, 0.104, 0.226, 0.098, 0.013), 0.045); // gờ mày
   d = smax(d, -ell(ax, y, z, 0.066, 0.182, 0.190, 0.044, 0.028, 0.036), 0.035); // hốc mắt
-  d = smin(d, cone(x, y, z, 0, 0.206, 0.139, 0.0110, 0, 0.143, 0.172, 0.0125), 0.034); // sống mũi
-  d = smin(d, ell(x, y, z, 0, 0.1320, 0.1750, 0.0155, 0.0135, 0.0155), 0.018); // đầu mũi
-  d = smin(d, ell(ax, y, z, 0.0170, 0.1255, 0.1625, 0.0095, 0.0088, 0.0125), 0.012); // cánh mũi
-  d = smax(d, -ell(ax, y, z, 0.0092, 0.1165, 0.1715, 0.0050, 0.0036, 0.0072), 0.005);
-  d = smin(d, ell(x, y, z, 0, 0.066, 0.118, 0.040, 0.030, 0.030), 0.040); // gò môi
-  if (z > 0.06) { const f = sst(0.06, 0.10, z); d -= f * (lips(ax, y) - 0.0020 * g(ax, 0, 0.0060) * g(y, 0.092, 0.012) - 0.0042 * g(ax, 0, 0.028) * g(y, 0.041, 0.010)); }
+  d = smin(d, cone(x, y, z, 0, 0.208, 0.140, 0.0110, 0, 0.147, 0.1735, 0.0122), 0.034); // sống mũi
+  d = smin(d, ell(x, y, z, 0, 0.1365, 0.1760, 0.0158, 0.0140, 0.0155), 0.018); // đầu mũi
+  d = smin(d, ell(ax, y, z, 0.0170, 0.1290, 0.1610, 0.0095, 0.0088, 0.0125), 0.012); // cánh mũi
+  d = smax(d, -ell(ax, y, z, 0.0092, 0.1205, 0.1695, 0.0050, 0.0036, 0.0072), 0.005);
+  d = smin(d, ell(x, y, z, 0, 0.072, 0.118, 0.050, 0.036, 0.034), 0.060); // gò môi
+  if (z > 0.06) { const f = sst(0.06, 0.10, z); d -= f * (lips(ax, y) - 0.0020 * g(ax, 0, 0.0060) * g(y, 0.098, 0.012) - 0.0042 * g(ax, 0, 0.028) * g(y, 0.047, 0.010)); }
   { const c = cos(0.30), s = sin(0.30), ex = ax - 0.163, ey = y - 0.158, ez = z + 0.020, a = ex * c + ez * s, b = -ex * s + ez * c - ey * 0.22; // tai
     if (abs(ex) < 0.08) { let e = ell(a, ey, b, 0, 0, 0, 0.0125, 0.040 - 0.006 * sst(0, -0.04, ey), 0.026 - 0.008 * sst(0, -0.04, ey)); e = smax(e, -ell(a, ey, b, 0.0140, 0.004, 0.003, 0.0100, 0.029, 0.0170), 0.006); e = smin(e, ell(a, ey, b, 0.005, 0.002, -0.004, 0.0050, 0.020, 0.0055), 0.007); e = smax(e, -ell(a, ey, b, 0.010, -0.004, 0.009, 0.010, 0.009, 0.006), 0.006); d = smin(d, e, 0.012); } }
   d = smin(d, cone(x, y, z, 0, 0.05, -0.030, 0.062, 0, -0.18, -0.028, 0.072), 0.045); // cổ

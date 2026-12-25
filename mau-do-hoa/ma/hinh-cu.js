@@ -1,4 +1,5 @@
 // chất liệu vải của game, chép nguyên từ js/09a-body.js
+/* hàm nhìn xuyên vật che của game, trang mẫu không cần */ var seePast = () => {}, SEE = {};
 window.VAI_CU = sh => {
   sh.vertexShader = 'attribute vec3 aFab;\nvarying vec3 vFab;\nvarying vec3 vRest;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFab = aFab; vRest = position;');
   sh.fragmentShader = `varying vec3 vFab;
@@ -37,6 +38,7 @@ if (vFab.x > 0.5) { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition), q1 
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 if (vFab.x > 0.5) { float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6), k = 1.0 + rim * fSheen * 1.3; reflectedLight.directDiffuse *= k; reflectedLight.indirectDiffuse *= k;
 if (fSkin > 0.5) { float l = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)) / max(0.02, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))); reflectedLight.directDiffuse *= mix(vec3(1.35, 0.94, 0.84), vec3(1.0), smoothstep(0.0, 0.45, l)); reflectedLight.indirectDiffuse *= vec3(1.1, 0.985, 0.94); reflectedLight.directSpecular *= 0.6; } }`);
+  seePast(sh, SEE.folk);
 };
 // Dựng lại mô hình đang dùng trong game (xuất bằng xuatcu.js) để so sánh, giữ nguyên chất liệu của game.
 (function (root, f) { if (typeof module !== 'undefined') module.exports = f; else root.hinhCu = f; })(this, function (THREE) {

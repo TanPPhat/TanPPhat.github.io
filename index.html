@@ -10,11 +10,17 @@
 <meta property="og:title" content="TanPPhat — Làng Giáng Sinh 3D" />
 <meta property="og:description" content="Ngôi làng tuyết 19 khu với 37 cư dân, thú rừng, tháp đồng hồ chạy giờ thật. Rủ bạn bè vào chung một phòng ngắm pháo hoa đêm Giáng Sinh." />
 <meta property="og:url" content="https://tanpphat.github.io/" />
+<meta property="og:image" content="https://tanpphat.github.io/img/anh-chia-se.jpg" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Quảng trường làng Noel lúc chạng vạng: cây thông, tháp đồng hồ và dân làng quanh lò sưởi" />
+<meta name="twitter:card" content="summary_large_image" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🎄</text></svg>" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'; document.dispatchEvent(new Event('fontcss'))" />
-<link rel="stylesheet" href="css/style.css?v=11" />
+<link rel="stylesheet" href="css/style.css?v=12" />
 </head>
 <body>
 
@@ -203,13 +209,13 @@
   var bar = document.getElementById('boot-bar'), msg = document.getElementById('boot-msg'), i = 0;
   function fail(name) { msg.textContent = 'Thiếu hoặc lỗi file js/' + name + '.js. Nhớ tải lên đủ thư mục js/ và css/ rồi mở lại trang.'; }
   window.addEventListener('error', function (e) { if (!window.__villageReady && !window.__villageStop && e.message && msg && msg.isConnected) msg.textContent = 'Có lỗi khi dựng làng: ' + e.message; });
-  files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'js/' + f + '.js?v=11'; document.head.appendChild(l); }); // tải song song, chạy lần lượt
+  files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = 'js/' + f + '.js?v=12'; document.head.appendChild(l); }); // tải song song, chạy lần lượt
   function next() {
     bar.style.width = Math.round(i / files.length * 100) + '%'; if (i >= files.length || window.__villageStop) return;
     load(files[i++], 0);
   }
   function load(name, again) { // mạng rớt giữa chừng thì tự tải lại file đó, tối đa 4 lần
-    var s = document.createElement('script'); s.src = 'js/' + name + '.js?v=11' + (again ? '&r=' + again : ''); s.onload = next;
+    var s = document.createElement('script'); s.src = 'js/' + name + '.js?v=12' + (again ? '&r=' + again : ''); s.onload = next;
     s.onerror = function () { s.remove(); if (again < 4) { msg.textContent = 'Mạng chập chờn, đang tải lại…'; setTimeout(function () { load(name, again + 1); }, 400 * (again + 1)); } else fail(name); };
     document.body.appendChild(s);
   }

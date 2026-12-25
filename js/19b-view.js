@@ -90,7 +90,7 @@ const underground = a => !!a.ride && a.ride.car < 5 && TUNNELS.some(t => { const
 let gloom = 0; function tubeCamera(dt) {
   { const p = camera.position, dim = p.y < 6 && Math.abs(railD(p.x, p.z)) < 3.4 && overTunnel(p.x, p.z) ? 1 : 0; if (dim || gloom > 0.001) { gloom = damp(gloom, dim, 5, dt); } } // the eyes need a moment to get used to the dark
   const n = player, on = cam.follow === n && cam.mode !== 'first' && !play.scope && !cam.mirror && underground(n); cam.tube = clamp((cam.tube || 0) + (on ? dt : -dt) / 1.5, 0, 1); if (!cam.tube || !n.ride || n.ride.car > 4) { cam.tube = 0; return; }
-  const c = CARS[n.ride.car].g.rotation.y, d = wrapAngle(cam.yaw + Math.PI - c) * (upClose() ? 1 : 0.25), back = 3.1, R = n.ride, p = carPoint(R.car, clamp(R.lx * 0.45 - Math.sin(d) * back, -0.95, 0.95), clamp(R.lz - Math.cos(d) * back, -4.2, 4.2)), y = CAR_Y + 2.12, a = c + d, tilt = clamp(cam.pitch, -0.5, 0.5) * 0.45, k = smooth(cam.tube);
+  const c = CARS[n.ride.car].g.rotation.y, d = wrapAngle(cam.yaw + Math.PI - c) * (upClose() ? 1 : 0.25), back = 3.1, R = n.ride, p = carPoint(R.car, clamp(R.lx * 0.45 - Math.sin(d) * back, -1.25, 1.25), clamp(R.lz - Math.cos(d) * back, -5.5, 5.5)), y = CAR_Y + 2.4, a = c + d, tilt = clamp(cam.pitch, -0.5, 0.5) * 0.45, k = smooth(cam.tube);
   tubeP.set(p.x, y, p.z); lookV.set(p.x + Math.sin(a) * 10, y - Math.tan(tilt) * 10 - 0.6, p.z + Math.cos(a) * 10); tubeM.lookAt(tubeP, lookV, camera.up); tubeQ.setFromRotationMatrix(tubeM); camera.position.lerp(tubeP, k); camera.quaternion.slerp(tubeQ, k); eyes.value = 0;
 }
 const houseAt = (x, z, m, y) => ROOFS.find(r => r.ceil && !(r.low && !r.loft && y > r.ceil) && x > r.x0 + m && x < r.x1 - m && z > r.z0 + m && z < r.z1 - m);

@@ -4,7 +4,8 @@
 //     Somebody on board has a `ride`: which carriage, and where in it (lx, lz in its own axes, k: the seat once they sit).
 //     The body is put there anew every frame, on every computer from its own train, so nothing slides about.
 // =========================================================
-const STOPS = ['Ga Làng', 'Ga Biển'], DOOR = { x: -2.45, z: 4.1 }, CAR_Y = LINE.y + FLOOR; // DOOR: on the platform beside a carriage door
+const STOPS = ['Ga Làng', 'Ga Biển'], DOOR = { x: -2.45, z: 0 }, CAR_Y = LINE.y + FLOOR; // DOOR: on the platform in front of a carriage door
+const doorFree = s => TRAIN.stop >= 0 && TRAIN.door > 0.97 && TRAIN.left > 1.7 + s; // wide open, and it stays so for another s seconds
 for (const s of TRAIN.seats) { // a seat on the train answers like any other seat, wherever it is just now
   const at = k => ({ get: () => carPoint(s.car, s.lx, s.lz)[k] }); Object.defineProperties(s, { x: at('x'), z: at('z'), yaw: at('yaw'), ap: { get: () => doorAt(TRAIN.stop >= 0 ? TRAIN.stop : TRAIN.to, s.car) } });
 }
@@ -15,14 +16,14 @@ function carryRiders(dt) { // after everybody has moved: whoever rides is where 
   for (const a of actors) {
     const R = a.ride; if (!R) { if (a.rode) { a.rode = null; if (a.isPlayer || a.isFriend) a.floor = null; } continue; }
     const p = carPoint(R.car, R.lx, R.lz), was = a.rode; if (was && a === cam.follow) { cam.at.x += p.x - was.x; cam.at.z += p.z - was.z; if (a.isPlayer && upClose()) cam.yaw += wrapAngle(p.yaw - was.yaw); }
-    a.rode = { x: p.x, z: p.z, yaw: p.yaw }; a.x = p.x; a.z = p.z; a.yaw = p.yaw + (R.turn || 0); a.floor = R.car > 4 ? R.lx > CARS[R.car].edge ? CARS[R.car].yAt ? CARS[R.car].yAt(R) : CARS[R.car].y : null : R.lx > -1.6 ? CAR_Y : null; a.anchored = true; a.px = a.x; a.pz = a.z; a.walked = R.step || 0; a.sp = R.step && dt > 0 ? R.step / dt : 0; R.step = 0;
+    a.rode = { x: p.x, z: p.z, yaw: p.yaw }; a.x = p.x; a.z = p.z; a.yaw = p.yaw + (R.turn || 0); a.floor = R.car > 4 ? R.lx > CARS[R.car].edge ? CARS[R.car].yAt ? CARS[R.car].yAt(R) : CARS[R.car].y : null : R.lx > -CAR.w - 0.15 ? CAR_Y : null; a.anchored = true; a.px = a.x; a.pz = a.z; a.walked = R.step || 0; a.sp = R.step && dt > 0 ? R.step / dt : 0; R.step = 0;
   }
 }
 function* carMove(n, R, way, v = 2.2) { // on foot inside the carriage, or across the gap
   n.pose = 'walk'; for (const [x, z] of way) { let d; while ((d = Math.hypot(x - R.lx, z - R.lz)) > 0.02) { const k = Math.min(1, v * n.dt / d), to = Math.atan2(x - R.lx, z - R.lz); R.step = d * k; R.turn = (R.turn || 0) + wrapAngle(to - (R.turn || 0)) * Math.min(1, n.dt * 10); R.lx += (x - R.lx) * k; R.lz += (z - R.lz) * k; yield; } }
 }
 function* getOn(n, seat) {
-  const stop = TRAIN.stop; if (stop < 0 || TRAIN.left < 6) return false; const d = doorAt(stop, seat.car); if (!(yield* walk(n, d, Math.max(n.pace, 2.8))) || TRAIN.stop !== stop || TRAIN.left < 4 || seat.by && seat.by !== n || dist2D(n, d) > 1.6) return false;
+  const stop = TRAIN.stop; if (stop < 0 || TRAIN.left < 6) return false; const d = doorAt(stop, seat.car); if (!(yield* walk(n, d, Math.max(n.pace, 2.8))) || TRAIN.stop !== stop) return false; for (n.pose = 'idle'; TRAIN.stop === stop && !doorFree(1) && TRAIN.left > 3;) { face(n, n.x + Math.sin(d.yaw), n.z + Math.cos(d.yaw), n.dt); yield; } if (TRAIN.stop !== stop || !doorFree(1) || seat.by && seat.by !== n || dist2D(n, d) > 1.6) return false; // the door slides open first
   const c = TRAIN.cars[seat.car].g, dx = n.x - c.position.x, dz = n.z - c.position.z, s = Math.sin(c.rotation.y), q = Math.cos(c.rotation.y), R = n.ride = { car: seat.car, lx: dx * q - dz * s, lz: dx * s + dz * q, turn: wrapAngle(n.yaw - c.rotation.y), step: 0 }; n.rode = null; n.anchored = true; n.seat = seat;
   yield* carMove(n, R, [[-1.0, DOOR.z], [0, DOOR.z], [0, seat.lz], [seat.lx, seat.lz]]); n.pose = 'sit'; R.k = seat.k; let t = 0; while (t < 0.5) { t += n.dt; R.turn -= R.turn * Math.min(1, n.dt * 9); yield; } R.turn = 0; return true;
 }
@@ -37,8 +38,8 @@ function* getOut(n) {
 }
 function* getOff(n) { // stays seated until the train stands long enough
   if (n.ride && n.ride.car > 4) return yield* getOut(n);
-  const R = n.ride, s = n.seat; if (!R) { n.seat = null; n.anchored = false; return; } while (TRAIN.stop < 0 || TRAIN.left < 5.2) { if (n.pose === 'idle' || n.pose === 'walk') n.pose = 'sit'; yield; }
-  const stop = TRAIN.stop; if (n.ride === s) n.ride = { car: s.car, lx: s.lx, lz: s.lz }; const r = n.ride; r.k = undefined; r.out = true; yield* carMove(n, r, [[0, r.lz], [0, DOOR.z], [-1.0, DOOR.z], [DOOR.x, DOOR.z]]); const d = doorAt(stop, r.car); n.x = d.x; n.z = d.z; n.ride = null; n.floor = null; n.seat = null; n.anchored = false; n.pose = 'idle'; if (s) unbook(n, s);
+  const R = n.ride, s = n.seat; if (!R) { n.seat = null; n.anchored = false; return; } const need = (Math.abs(R.lx) + Math.abs(R.lz) + 2.5) / 2.2 + 1.9; while (TRAIN.stop < 0 || TRAIN.left < need) { if (n.pose === 'idle' || n.pose === 'walk') n.pose = 'sit'; yield; }
+  if (n.ride === s) n.ride = { car: s.car, lx: s.lx, lz: s.lz }; const r = n.ride; r.k = undefined; r.out = true; yield* carMove(n, r, [[0, r.lz], [0, DOOR.z], [-0.9, DOOR.z]]); while (!doorFree(1)) { n.pose = 'idle'; r.turn = (r.turn || 0) + wrapAngle(-Math.PI / 2 - (r.turn || 0)) * Math.min(1, n.dt * 8); yield; } const stop = TRAIN.stop; yield* carMove(n, r, [[DOOR.x, DOOR.z]]); // to the door, wait until it is wide open, then out const d = doorAt(stop, r.car); n.x = d.x; n.z = d.z; n.ride = null; n.floor = null; n.seat = null; n.anchored = false; n.pose = 'idle'; if (s) unbook(n, s);
 }
 const leaveTrain = n => { if (!n.ride) return; if (n.seat && n.seat.by === n) n.seat.by = null; const d = doorAt(TRAIN.stop >= 0 ? TRAIN.stop : TRAIN.to, n.ride.car); Object.assign(n, { x: d.x, z: d.z, y: undefined, ride: null, rode: null, floor: null, seat: null, anchored: false }); }; // at once, without the walk
 
@@ -54,7 +55,7 @@ function* catchTrain(n, stop, speed = n.pace) {
   } return false;
 }
 function* rideTo(n, stop) { // sit, look out, chat, until the train stands there (a whole round if it stands there now)
-  let gone = TRAIN.stop !== stop; n.status = 'đi tàu ngắm cảnh 🚂'; yield* linger(n, 260, 'sit', 'ride', () => onTrain(n.ride ? n.ride.car : 2), () => { if (TRAIN.stop < 0) gone = true; return gone && trainNear(stop, 7); }); yield* hold(n, between(0, 2), 'sit'); n.status = 'xuống ' + STOPS[stop]; yield* standUp(n); n.tired *= 0.5;
+  let gone = TRAIN.stop !== stop; n.status = 'đi tàu ngắm cảnh 🚂'; yield* linger(n, 260, 'sit', 'ride', () => onTrain(n.ride ? n.ride.car : 2), () => { if (TRAIN.stop < 0) gone = true; return gone && trainNear(stop, 9); }); yield* hold(n, between(0, 2), 'sit'); n.status = 'xuống ' + STOPS[stop]; yield* standUp(n); n.tired *= 0.5;
 }
 // wait where one steps in, take a seat, enjoy one round (or stay for as many as you like)
 function* takeRide(n, cars, wait, what) {

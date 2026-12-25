@@ -6,7 +6,7 @@
 { // ---- the crossings: planks between the rails, a bar on either side, a cross and two red lamps
   for (const c of CROSSINGS) {
     const g = new THREE.Group(); g.position.set(c.x, 0, c.z); g.rotation.y = Math.atan2(c.nx, c.nz); scene.add(g); const wd = { tex: 'wood', uv: 1.2, cast: false }, side = (o, u) => [c.x + c.nx * o - c.nz * u, c.z + c.nz * o + c.nx * u]; // local +z: out of the village
-    for (const [z, w] of [[0, 1.26], [-1.24, 0.86], [1.24, 0.86]]) addBox(g, 6, 0.2, w, 0x7a5434, 0, 0.36, z, wd); for (const s of [-1, 1]) { addBox(g, 6, 0.28, 0.95, 0x8d97a9, 0, 0.16, s * 2.12, { tex: 'stone', uv: 3, cast: false }); addBox(g, 6, 0.14, 1, 0x99a3b5, 0, 0.08, s * 3.05, { tex: 'stone', uv: 3, cast: false }); }
+    for (const [z, w] of [[0, 1.66], [-1.37, 0.66], [1.37, 0.66]]) addBox(g, 6, 0.2, w, 0x7a5434, 0, 0.36, z, wd); for (const s of [-1, 1]) { addBox(g, 6, 0.28, 0.95, 0x8d97a9, 0, 0.16, s * 2.12, { tex: 'stone', uv: 3, cast: false }); addBox(g, 6, 0.14, 1, 0x99a3b5, 0, 0.08, s * 3.05, { tex: 'stone', uv: 3, cast: false }); }
     const plat = (o, d, y) => { const [x, z] = side(o, 0); addPlatform(x, z, c.nx ? d : 6, c.nx ? 6 : d, y); }; plat(0, 3.34, 0.46); for (const s of [-1, 1]) { plat(s * 2.12, 0.95, 0.3); plat(s * 3.05, 1, 0.15); }
     for (const s of [-1, 1]) { // s: -1 the village side
       const post = new THREE.Group(); post.position.set(s * 3.5, 0, s * 3.9); post.rotation.y = s > 0 ? 0 : Math.PI; g.add(post); addBox(post, 0.42, 1.15, 0.42, 0x2a3346, 0, 0.58, 0); addCyl(post, 0.07, 0.08, 3.5, 8, 0xe9edf4, 0.42, 1.75, 0.12); [-1, 1].forEach(k => { addBox(post, 1.5, 0.2, 0.05, 0xf6f8fc, 0.42, 3.15, 0.2, { rz: k * 0.62 }); addBox(post, 0.3, 0.2, 0.055, 0xd92d2d, 0.42 + k * 0.5, 3.15 + 0.36, 0.2, { rz: k * 0.62 }); addBox(post, 0.3, 0.2, 0.055, 0xd92d2d, 0.42 - k * 0.5, 3.15 - 0.36, 0.2, { rz: k * 0.62 }); }); addBox(post, 1.0, 0.36, 0.1, 0x1b1d26, 0.42, 2.3, 0.16); solidBox(...side(s * 3.9, s * 3.7), 0.7, 0.7, 'crossing-post');
@@ -28,7 +28,7 @@
   LIFT.load = [57.2, 74.8].map(z => { const o = new THREE.Group(); o.userData.dyn = true; scene.add(o); addBox(o, 5.4, 1.5, 0.6, 0x3a4663, X, 0, z); return o; }); LIFT.rope = []; for (const z of [58.4, 73.6]) for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1, 0.07), mat(0x232b3b)); o.userData.dyn = true; o.position.set(X + s * 3.05, 0, z); scene.add(o); LIFT.rope.push(o); }
   LIFT.H = H; clickable(g, { name: 'Cầu nâng', desc: 'Tàu lửa tới thì nhịp cầu hạ xuống, tàu lửa qua rồi lại kéo lên cho thuyền ra vô bến. Khỏi ai chặn đường ai.', channels: ['Bến Cảng', 'Ga Tàu'] });
   // when does the train need it? The seconds of a round between the engine reaching the span and the last carriage leaving it
-  let a = 1e9, b = -1; for (let T = 0; T < TRAIN.round; T += 0.25) { const s = trainPlan(T).s; if (s > LIFT.a - 3 && s < LIFT.b + 47) { a = Math.min(a, T); b = Math.max(b, T); } } LIFT.t0 = a; LIFT.t1 = b;
+  let a = 1e9, b = -1; for (let T = 0; T < TRAIN.round; T += 0.25) { const s = trainPlan(T).s; if (s > LIFT.a - 3 && s < LIFT.b + TAIL) { a = Math.min(a, T); b = Math.max(b, T); } } LIFT.t0 = a; LIFT.t1 = b;
 }
 
 // ---- the ferry: an open boat with a canopy, from the pier through the bridge, round the big ship and back
@@ -54,7 +54,7 @@ function updateLine(dt) { // after the train has moved
   const T = TRAIN.T % TRAIN.round, rel = q => ((q % TRAIN.round) + TRAIN.round) % TRAIN.round, up = rel(T - LIFT.t1), down = rel(LIFT.t0 - T); LIFT.k = T >= LIFT.t0 && T <= LIFT.t1 ? 0 : Math.min(smooth(clamp((up - 0.6) / 7, 0, 1)), smooth(clamp((down - 3) / 7, 0, 1))); // up: seconds since the last carriage left it, down: until the engine is there
   const y = LIFT.k * LIFT.h; LIFT.g.position.y = y; LIFT.load.forEach(o => { o.position.y = LIFT.H - 1.6 - y; }); LIFT.rope.forEach(o => { const len = LIFT.H + 0.7 - y - 2; o.scale.y = len; o.position.y = y + 2 + len / 2; });
   const ahead = trainPlan(TRAIN.T + 6), adv = (ahead.s - TRAIN.s + LINE.len) % LINE.len; for (const c of CROSSINGS) {
-    const d = (c.s - TRAIN.s + LINE.len) % LINE.len, on = d < adv + 4 || LINE.len - d < 47; c.shut = clamp(c.shut + (on ? dt : -dt) / 1.5, 0, 1); const k = smooth(c.shut), near = Math.hypot(c.x - camera.position.x, c.z - camera.position.z), blink = Math.floor(TRAIN.T * 2.2) % 2;
+    const d = (c.s - TRAIN.s + LINE.len) % LINE.len, on = d < adv + 4 || LINE.len - d < TAIL + 1; c.shut = clamp(c.shut + (on ? dt : -dt) / 1.5, 0, 1); const k = smooth(c.shut), near = Math.hypot(c.x - camera.position.x, c.z - camera.position.z), blink = Math.floor(TRAIN.T * 2.2) % 2;
     for (const b of c.bars) { b.arm.rotation.z = (1 - k) * -1.36; b.lamps.forEach((m, i) => { const lit = c.shut > 0 && blink === i; m.material.color.setHex(lit ? 0xff4a3a : 0x5a1414); m.material.emissive.setHex(lit ? 0xff2a1a : 0); m.material.emissiveIntensity = lit ? 2.4 : 0; }); }
     if (on && near < 55 && blink !== c.blink && soundReady()) blip(blink ? 1180 : 1040, 0.035 * clamp(1 - near / 55, 0, 1), 0.16); c.blink = blink;
   }

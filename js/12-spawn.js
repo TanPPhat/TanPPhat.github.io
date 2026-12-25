@@ -1,5 +1,5 @@
 'use strict';
-const npcs = CAST.map((c, id) => { const n = makeActor({ pace: 2.5, id, ...c }); Object.assign(n, { cold: rnd() * 0.5, tired: rnd() * 0.6, hungry: rnd() * 0.8, chatCd: 6 + rnd() * 20, helloCd: 0, chat: null, hasId: c.role !== 'guest' }); actors.push(n); return n; });
+const npcs = CAST.map((c, id) => { const n = makeActor({ pace: 2.5, id, ...c }); Object.assign(n, { cold: rnd() * 0.5, tired: rnd() * 0.6, hungry: rnd() * 0.8, chatCd: 6 + rnd() * 20, chat: null, hasId: c.role !== 'guest' }); actors.push(n); return n; });
 for (const n of npcs) n.script = (n.brain || villager)(n);
 
 // ---- meeting on the road: stop, talk, then carry on with whatever they were doing
@@ -68,10 +68,10 @@ const visitors = () => net.friends.size ? [player, ...net.friends.values()] : [p
 function updateVillage(dt) {
   simTime += dt; tow.u = (tow.u + dt * 3 / (tow.len * 2)) % 1; tow.bars.forEach((b, i) => { b.u = (tow.u + i / tow.n) % 1; });
   updateBalls(dt); if (net.on) friendMeals(dt); for (let i = crumbs.length - 1; i >= 0; i--) if ((crumbs[i].t -= dt) <= 0) crumbs.splice(i, 1);
-  if (net.guest) showVillage(dt); else { updateChats(dt); updateFamily(dt); if (fest.gather) callVillage(); const seen = visitors(); for (const n of npcs) {
-    n.dt = dt; if (n.speechT > 0 && (n.speechT -= dt) <= 0) n.speech = ''; if (n.lookT > 0 && (n.lookT -= dt) <= 0) n.lookAt = null; n.chatCd -= dt; n.helloCd -= dt; n.cold = clamp(n.cold + (indoors(n) ? -0.01 : 0.0035) * dt, 0, 1.5); n.tired = clamp(n.tired + (n.seat || n.pose === 'lie' ? 0 : 0.0026) * dt, 0, 1.5); n.hungry = clamp(n.hungry + 0.0028 * dt, 0, 1.5);
+  if (net.guest) showVillage(dt); else { minding(); updateChats(dt); updateFamily(dt); if (fest.gather) callVillage(); const seen = visitors(); for (const n of npcs) {
+    n.dt = dt; if (n.speechT > 0 && (n.speechT -= dt) <= 0) n.speech = ''; if (n.lookT > 0 && (n.lookT -= dt) <= 0) n.lookAt = null; n.chatCd -= dt; n.cold = clamp(n.cold + (indoors(n) ? -0.01 : 0.0035) * dt, 0, 1.5); n.tired = clamp(n.tired + (n.seat || n.pose === 'lie' ? 0 : 0.0026) * dt, 0, 1.5); n.hungry = clamp(n.hungry + 0.0019 * dt, 0, 1.5);
     if (n.chat) { const o = n.chat.a === n ? n.chat.b : n.chat.a; face(n, o.x, o.z, dt); n.pose = n.chat.who === n ? 'talk' : 'listen'; } else if (n.script.next().done) n.script = (n.brain || villager)(n);
-    if (n.helloCd <= 0 && !n.chat && n.pose !== 'lie' && n.pose !== 'pray' && n.pose !== 'ski' && n.pose !== 'cover') { const to = seen.find(q => dist2D(n, q) < 3.2); if (to) { n.helloCd = between(50, 90); n.lookAt = to; n.lookT = 3; if (n.pose !== 'crouch') n.wave = 1.5; if (!n.speech) say(n, hello(n, to), 2.8); } }
+    notice(n, seen, dt);
   } }
   for (const a of actors) walkActor(a, dt); separate(); for (const a of actors) flight(a, dt); updateCones(dt);
 }

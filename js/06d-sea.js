@@ -28,7 +28,7 @@ function hullGeo(L, W, H, n = 12) {
   for (let i = 0; i < n; i++) for (let k = 0; k < 8; k++) { const a = rows[i][k], b = rows[i][(k + 1) % 8], c = rows[i + 1][(k + 1) % 8], d = rows[i + 1][k], o = p.length / 3; p.push(...a, ...b, ...c, ...d); ix.push(o, o + 2, o + 1, o, o + 3, o + 2); }
   { const o = p.length / 3; rows[0].slice(0, 6).forEach(q => p.push(...q)); for (let k = 1; k < 5; k++) ix.push(o, o + k, o + k + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
-const QUAY = { x0: -121, x1: -105.4, z0: 45, z1: 80, y: 0.16 }, PIER = { z: 50, w: 3.4, y: 0.36 }, HALT = { x: -144.3, z: 40, w: 4, d: 33, y: 0.58 }, MOLE = { x: -129, z: 76.4 };
+const QUAY = { x0: -121, x1: -105.4, z0: 45, z1: 80, y: 0.16 }, PIER = { z: 50, w: 3.4, y: 0.36 }, HALT = { x: -144.13, z: 40, w: 3.66, d: 33, y: 0.58 }, MOLE = { x: -129, z: 76.4 };
 const SEA_SPOTS = [], HARBOUR = { x: -95.4, z: 57, captain: null };
 {
   const g = new THREE.Group(); scene.add(g); const W = QUAY.x1 - QUAY.x0, D = QUAY.z1 - QUAY.z0, cx = (QUAY.x0 + QUAY.x1) / 2, cz = (QUAY.z0 + QUAY.z1) / 2, stone = { tex: 'stone', uv: 3 }, wood = { tex: 'wood' };

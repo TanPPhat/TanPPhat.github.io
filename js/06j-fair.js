@@ -2,12 +2,13 @@
 // =========================================================
 // 6j. THE WINTER FAIR, east of the lake road: a big wheel, a carousel of wooden reindeer, a high striker and a sweets booth.
 //     Wheel and carousel run by the village clock, so everybody in a room sees the same cabin at the bottom.
-//     The wheel never stops: one steps into a cabin while it glides past the deck, as on the big ones.
+//     Neither ever stops: one steps into a cabin while it glides past the deck, and onto the carousel walking along with it.
 //     Each cabin is a carriage of its own (CARS 6 to 13), the carousel is one (14): see 11b for how people are carried.
 // =========================================================
-const WHEEL = { x: 60, z: 75, R: 9.2, hub: 12.44, y: 0.34, round: 120, cabins: [], wait: [] }, MERRYGO = { x: 38, z: 66, y: 0.3, r: 3.1, round: 60, run: 42, mounts: [], wait: [] }, STRIKER = { x: 33.5, z: 81.4, h: 5.2, v: 0, y: 0 }, FAIR = { look: [], food: null };
+const WHEEL = { x: 60, z: 75, R: 9.2, hub: 12.44, y: 0.34, round: 120, cabins: [], wait: [] }, MERRYGO = { x: 38, z: 66, y: 0.3, r: 3.1, round: 20, mounts: [], wait: [] }, STRIKER = { x: 33.5, z: 81.4, h: 5.2, v: 0, y: 0 }, FAIR = { look: [], food: null };
 const wheelAt = T => ({ a: ((T % WHEEL.round) + WHEEL.round) % WHEEL.round / WHEEL.round * TAU }), lowAt = i => wrapAngle(WHEEL.now.a + (4 - i) * TAU / 8 - Math.PI), STEP_IN = [-0.17, 0.06]; // lowAt: how far cabin i is past the lowest point. Between these two angles one may step over
-const merryAt = T => { const u = ((T % MERRYGO.round) + MERRYGO.round) % MERRYGO.round, r = MERRYGO.run, k = clamp(u / r, 0, 1), q = 0.14, V = 1 / (1 - q), s = k < q ? V * k * k / (2 * q) : k > 1 - q ? 1 - V * (1 - k) ** 2 / (2 * q) : V * (k - q / 2); return { a: s * TAU * 5, left: u < r ? 0 : MERRYGO.round - u, back: u < r ? r - u : 0, v: u < r ? Math.min(1, k / q, (1 - k) / q) : 0 }; };
+const merryAt = T => ({ a: ((T % MERRYGO.round) + MERRYGO.round) % MERRYGO.round / MERRYGO.round * TAU }), STEP_OVER = 1.3, STEP_TURN = TAU / MERRYGO.round * STEP_OVER; // STEP_OVER: seconds from the snow onto the turning floor or back, STEP_TURN: how far it turns meanwhile
+const merryBearing = p => Math.atan2(p.x - MERRYGO.x, p.z - MERRYGO.z), mountBearing = s => Math.atan2(s.lx, s.lz) + MERRYGO.now.a; // as seen from the middle: 0 is the south, where people wait, and it turns towards the east
 {
   const g = new THREE.Group(); scene.add(g); const R = 0xc4262e, G = 0x1f6b4a, W = 0xf7f3e8, Au = 0xe8b64a, WOOD = 0xa9764a, HUE = [0xd43a3a, 0xe8a02c, 0x2f8a56, 0x2f86c4, 0x8a56c4, 0xd8609a, 0x2aa39a, 0xe0662c], LIT = [0xff5a4d, 0xffd35a, 0x58d67a, 0x5ab4ff, 0xff8ad0];
   const lit = (p, S) => { const m = S.mesh(p); m.material = new THREE.MeshBasicMaterial({ vertexColors: true }); m.castShadow = false; m.raycast = NO_HIT; return m; };
@@ -43,8 +44,15 @@ const merryAt = T => { const u = ((T % MERRYGO.round) + MERRYGO.round) % MERRYGO
       B.box(0.6, 0.06, 0.5, h, 0, 1.13, -0.02, 0.03).box(0.62, 0.3, 0.42, h, 0, 1.0, -0.02, 0.08).box(0.34, 0.1, 0.34, 0x6b2f1e, 0, 1.18, -0.03, 0.05).box(0.3, 0.18, 0.08, 0x6b2f1e, 0, 1.24, -0.24, 0.04);
       B.add(cyl(0.035, 0.035, 3.4, 10), Au, 0, 2.05, 0.24); const o = B.mesh(q); o.raycast = NO_HIT; m.mounts.push(q); TRAIN.seats.push({ tag: 'merry', by: null, car: 14, lx: Math.sin(a) * m.r, lz: Math.cos(a) * m.r, turn: a + Math.PI / 2, k: TRAIN.seats.length, i });
     }
-    m.bob = (i, T) => m.now.v * 0.17 * Math.sin(T * 2.4 + i * 1.7); clickable(c, { name: 'Vòng Xoay Tuần Lộc', desc: 'Bốn con tuần lộc, bốn con ngựa gỗ sơn tay. Bác Gỗ đẽo suốt ba mùa thu mới xong.', channels: ['Hội Chợ Mùa Đông'] });
-    CARS[14] = { g: c, y: F, yAt: r => r.k === undefined ? F : F + 0.44 + m.bob(TRAIN.seats[r.k].i, TRAIN.T), edge: -99, astride: true, door: { x: 0, z: 5.6 }, way: [[0, 4.1]], path: s => { const L = [], to = Math.atan2(s.lx, s.lz), n = Math.ceil(Math.abs(to) / 0.35); for (let i = 1; i <= n; i++) L.push([Math.sin(to * i / n) * 4.05, Math.cos(to * i / n) * 4.05]); return L; }, ready: () => m.now.left > 3.4, wait: () => m.now.left > 3.4 ? 0 : m.now.left > 0 ? m.now.left + m.run : m.now.back, where: 'vòng xoay', name: 'vòng xoay', at: () => ({ x: m.x, z: m.z + 5.6, yaw: Math.PI }) };
+    m.bob = (i, T) => 0.17 * Math.sin(T * 2.4 + i * 1.7); clickable(c, { name: 'Vòng Xoay Tuần Lộc', desc: 'Bốn con tuần lộc, bốn con ngựa gỗ sơn tay, quay hoài không nghỉ. Con nào lướt tới là leo lên. Bác Gỗ đẽo suốt ba mùa thu mới xong.', channels: ['Hội Chợ Mùa Đông'] });
+    // QUEUE: how far to both sides of the south people wait, SLIP: how much further round one lands than where one starts to climb down.
+    // One waits on the snow in the south for a free animal to come by, walks along with it for a moment and steps on; one gets off anywhere but there.
+    const QUEUE = 0.55, SNOW = 5.5, SLIP = STEP_TURN * 0.5 + 0.26, until = (s, to) => ((to - mountBearing(s)) % TAU + TAU) % TAU / TAU * m.round, landing = s => wrapAngle(mountBearing(s) + SLIP), clear = s => { const b = landing(s); return b > QUEUE + 0.25 || b < -QUEUE - 0.25; };
+    CARS[14] = { g: c, y: F, yAt: r => r.k !== undefined ? F + (0.44 + m.bob(TRAIN.seats[r.k].i, TRAIN.T)) * (r.up === undefined ? 1 : r.up) : Math.hypot(r.lx, r.lz) < 4.6 ? F : null, edge: -99, astride: true, spin: TAU / m.round, deck: 4.05, snow: SNOW, where: 'chỗ trống', name: 'vòng xoay',
+      at: n => { const b = n ? clamp(merryBearing(n), -QUEUE, QUEUE) : 1.3; return { x: m.x + Math.sin(b) * SNOW, z: m.z + Math.cos(b) * SNOW, yaw: b + Math.PI }; }, // n: straight ahead of where they stand
+      meets: (n, s) => Math.abs(wrapAngle(mountBearing(s) - merryBearing(n) + STEP_TURN * 0.5)) < 0.1, next: (n, free) => free.sort((a, b) => until(a, merryBearing(n) - STEP_TURN - 0.2) - until(b, merryBearing(n) - STEP_TURN - 0.2))[0],
+      ready: s => !s || clear(s), wait: s => !s || clear(s) ? 0 : until(s, QUEUE + 0.26 - SLIP),
+      path: (r, s) => { const L = [], a = Math.atan2(r.lx, r.lz), d = wrapAngle(Math.atan2(s.lx, s.lz) - a), n = Math.ceil(Math.abs(d) / 0.35); for (let i = 1; i <= n; i++) L.push([Math.sin(a + d * i / n) * 4.05, Math.cos(a + d * i / n) * 4.05]); return L; } }; // round the outer edge of the floor, not through the animals
     m.now = merryAt(0); solidCircle(m.x, m.z, 4.75, 'carousel'); m.wait = [-1.7, 1.7, -3.1, 3.1].map(x => spot('merry', m.x + x, m.z + 6.1 - Math.abs(x) * 0.12, m.x, m.z));
   }
   // ---- the high striker: hit the pad, ring the bell

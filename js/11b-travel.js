@@ -48,7 +48,8 @@ function* getOut(n) {
 function* getOff(n) { // stays seated until the train stands long enough
   if (n.ride && n.ride.car > 4) return yield* getOut(n);
   const R = n.ride, s = n.seat; if (!R) { n.seat = null; n.anchored = false; return; } const need = (Math.abs(R.lx) + Math.abs(R.lz) + 2.5) / 2.2 + 1.9; while (TRAIN.stop < 0 || TRAIN.left < need) { if (n.pose === 'idle' || n.pose === 'walk') n.pose = 'sit'; yield; }
-  if (n.ride === s) n.ride = { car: s.car, lx: s.lx, lz: s.lz }; const r = n.ride; r.k = undefined; r.out = true; yield* carMove(n, r, [[0, r.lz], [0, DOOR.z], [-0.9, DOOR.z]]); while (!doorFree(1)) { n.pose = 'idle'; r.turn = (r.turn || 0) + wrapAngle(-Math.PI / 2 - (r.turn || 0)) * Math.min(1, n.dt * 8); yield; } const stop = TRAIN.stop; yield* carMove(n, r, [[DOOR.x, DOOR.z]]); // to the door, wait until it is wide open, then out const d = doorAt(stop, r.car); n.x = d.x; n.z = d.z; n.ride = null; n.floor = null; n.seat = null; n.anchored = false; n.pose = 'idle'; if (s) unbook(n, s);
+  if (n.ride === s) n.ride = { car: s.car, lx: s.lx, lz: s.lz }; const r = n.ride; r.k = undefined; r.out = true; yield* carMove(n, r, [[0, r.lz], [0, DOOR.z], [-0.9, DOOR.z]]); while (!doorFree(1)) { n.pose = 'idle'; r.turn = (r.turn || 0) + wrapAngle(-Math.PI / 2 - (r.turn || 0)) * Math.min(1, n.dt * 8); yield; } const stop = TRAIN.stop; yield* carMove(n, r, [[DOOR.x, DOOR.z]]); // to the door, wait until it is wide open, then out
+  const d = doorAt(stop, r.car); n.x = d.x; n.z = d.z; n.ride = null; n.floor = null; n.seat = null; n.anchored = false; n.pose = 'idle'; if (s) unbook(n, s);
 }
 const leaveTrain = n => { if (!n.ride) return; if (n.seat && n.seat.by === n) n.seat.by = null; const d = doorAt(TRAIN.stop >= 0 ? TRAIN.stop : TRAIN.to, n.ride.car); Object.assign(n, { x: d.x, z: d.z, y: undefined, ride: null, rode: null, floor: null, seat: null, anchored: false }); }; // at once, without the walk
 
